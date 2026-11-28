@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>REINS Edu | עוזר בינה מלאכותית למעבדות תכנות</title>
   <meta name="description" content="צ'אט למעבדות תכנות שלא נותן לסטודנטים את הפתרון. כל תשובה עוברת קודם דרך המרצה, שרואה את כל השיחות וקובע את הקצב של הכיתה. חינם ובקוד פתוח.">
-  <link rel="canonical" href="https://shpanier.github.io/reins-edu/he/">
-  <link rel="alternate" hreflang="he" href="https://shpanier.github.io/reins-edu/he/">
-  <link rel="alternate" hreflang="en" href="https://shpanier.github.io/reins-edu/">
+  <link rel="canonical" href="https://reins-edu.org/he/">
+  <link rel="alternate" hreflang="he" href="https://reins-edu.org/he/">
+  <link rel="alternate" hreflang="en" href="https://reins-edu.org/">
   <meta property="og:title" content="REINS Edu | המושכות נשארות בידי המרצה">
   <meta property="og:description" content="צ'אט למעבדות תכנות שלא נותן לסטודנטים את הפתרון. כל תשובה עוברת קודם דרך המרצה, שרואה את כל השיחות וקובע את הקצב של הכיתה. חינם ובקוד פתוח.">
-  <meta property="og:image" content="https://shpanier.github.io/reins-edu/img/both-sides-he.png">
+  <meta property="og:image" content="https://reins-edu.org/img/both-sides-he.png">
   <meta property="og:type" content="website">
   <link rel="icon" href="../img/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="../style.css">
@@ -24,6 +24,7 @@
       <a href="#control">בשליטת המרצה</a>
       <a href="#class">איך נראה שיעור</a>
       <a href="#install">התקנה</a>
+      <a href="#other">דרכים נוספות</a>
       <a href="https://github.com/Shpanier/reins-edu">GitHub</a>
       <a class="lang" href="../" lang="en" hreflang="en">English</a>
     </nav>
@@ -98,6 +99,13 @@
     </div>
   </section>
 
+  <section id="wizard">
+    <div class="wrap">
+      <h2>בניית מעבדה חדשה</h2>
+      <p class="sub">בדשבורד יש אשף שבונה מעבדה מתרגיל ישן <span class="nobr">ב-Word</span>, <span class="nobr">ב-PDF</span> או <span class="nobr">ב-PowerPoint</span>, או מכמה שורות שמתארות רעיון. האשף עובד עם המפתח של המרצה <span class="nobr">ל-Claude</span> או <span class="nobr">ל-Gemini</span>, ולכל שלב הוא כותב גם פתרון מפורט, צעד אחר צעד, שרק המרצה רואה.</p>
+    </div>
+  </section>
+
   <section id="install">
     <div class="wrap">
       <h2>התקנה</h2>
@@ -114,12 +122,116 @@
         <li>ההפעלה הראשונה מורידה כ-350MB ולוקחת כמה דקות. מהפעם השנייה זה עניין של שניות.</li>
         <li>הדשבורד נפתח בכתובת <code dir="ltr">http://localhost:8010</code>, ושם יוצרים חשבון מרצה.</li>
         <li>אחר כך מזינים מפתח API של Anthropic או של Google. המפתח נשמר רק על המחשב, והחיוב הוא לפי כמה שהכיתה משתמשת.</li>
-        <li>החשבונות, השיחות והציונים נשמרים על המחשב של המרצה, ולמפתחי REINS Edu לא נשלח שום דבר. השאלות של הסטודנטים נשלחות למודל של Anthropic או של Google, דרך המפתח של המרצה.</li>
+        <li>החשבונות, השיחות והציונים נשמרים על המחשב של המרצה, ולמפתחי REINS Edu לא נשלח שום דבר. GitHub סופר את ההורדות של כל גרסה, וזה המספר היחיד שמפתחי REINS Edu רואים. השאלות של הסטודנטים נשלחות למודל של Anthropic או של Google, דרך המפתח של המרצה.</li>
+        <li>כשיוצאת גרסה חדשה, הדשבורד מודיע על כך. לחיצה אחת מעדכנת את התוכנה, והנתונים נשארים במקומם.</li>
       </ul>
+      <div class="cmd kit" id="claude-code">
+        <h3>התקנה עם Claude Code</h3>
+        <p>מי שעובד עם Claude Code יכול לתת לו לעשות את ההתקנה. מדביקים <span class="nobr">ב-Claude Code</span> את ההנחיה שלמטה, והוא מתקין ומפעיל את התוכנה. אם משהו נתקע בדרך, הוא מוצא את הסיבה ומתקן אותה. ההנחיה אומרת <span class="nobr">ל-Claude</span> לא לבקש את <span class="nobr">מפתח ה-API</span>, ואת המפתח מקלידים רק בדשבורד.</p>
+        <div class="prompt"><pre dir="ltr" lang="en">Install REINS Edu on this computer for me. It is an open-source AI tutor for programming labs: https://github.com/Shpanier/reins-edu
+
+1. Check which operating system this is, then run the matching install line so that the server keeps running after you finish:
+   macOS or Linux:  curl -fsSL https://raw.githubusercontent.com/Shpanier/reins-edu/main/install.sh | bash
+   Windows (PowerShell):  irm https://raw.githubusercontent.com/Shpanier/reins-edu/main/install.ps1 | iex
+   The first start downloads about 350 MB and takes a few minutes.
+2. Wait until http://localhost:8010/healthz answers, then open http://localhost:8010 in my browser.
+3. If something fails, read the error, fix the cause and try again. Common causes: port 8010 is busy, uv isn't on the PATH, no disk space, no internet. Tell me each fix in one sentence. Ask me before using sudo or changing anything outside the REINS-Edu folder.
+4. Never ask me for an API key and never write one into a file or into this chat. I type my Claude or Gemini key in the dashboard, which keeps it on this computer.
+5. When the dashboard is open, tell me where the program is, where my data is (the data folder), and how to start REINS Edu next time.
+6. Then tell me that new labs are built in the dashboard (Exercises, then New exercise) from a Word, PDF or PowerPoint file, or from a short idea.
+Talk to me in Hebrew.</pre><button type="button" data-copy data-done="הועתק">העתקה</button></div>
+      </div>
       <div class="links">
         <a class="btn" href="https://github.com/Shpanier/reins-edu/blob/main/README.he.md">הוראות מלאות בעברית</a>
         <a class="btn" href="https://github.com/Shpanier/reins-edu/blob/main/docs/GUIDE.md">מדריך למרצה (באנגלית)</a>
         <a class="btn" href="https://github.com/Shpanier/reins-edu/blob/main/examples/README.md">כתיבת מעבדות (באנגלית)</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="other">
+    <div class="wrap">
+      <h2>דרכים נוספות להשתמש <span class="nobr">ב-REINS Edu</span></h2>
+      <p class="sub">לא כל מרצה יכול להתקין תוכנה על מחשב שנשאר דלוק בזמן השיעור. בשביל המצבים האלה יש עוד כמה אפשרויות.</p>
+      <ul class="grid two">
+        <li class="card"><h3>Claude Code מתקין</h3>
+          <p>מי שלא מרגיש בנוח בטרמינל מדביק את ההנחיה <span class="nobr">ב-Claude Code</span>, <span class="nobr">ו-Claude</span> עושה את ההתקנה ומסביר כל צעד.</p>
+          <p class="more"><a href="#claude-code">להנחיה</a></p></li>
+        <li class="card"><h3>שרת של המחלקה</h3>
+          <p>אותה שורת התקנה עובדת גם על שרת Linux של המחלקה או של המכללה, והסטודנטים נכנסים בכתובת של המכללה. את הדשבורד המרצה פותח דרך SSH.</p>
+          <p class="more"><a href="https://github.com/Shpanier/reins-edu/blob/main/docs/GUIDE.md#on-a-department-or-college-server">המדריך להתקנה על שרת (באנגלית)</a></p></li>
+        <li class="card"><h3>רשימת המתנה לגרסה בלי התקנה</h3>
+          <p>מי שמעדיף גרסה בלי שום התקנה משאיר פרטים בטופס שלמטה, ומקבל מייל כשהיא תהיה מוכנה.</p>
+          <p class="more"><a href="#waitlist">לטופס</a></p></li>
+        <li class="card"><h3>פנייה ישירה</h3>
+          <p>לשאלות ולעזרה בהתקנה אפשר לכתוב אל <a href="mailto:shpanier@jce.ac.il" dir="ltr">shpanier@jce.ac.il</a>.</p></li>
+      </ul>
+
+      <div class="wl" id="waitlist">
+        <h3>רשימת ההמתנה לגרסה בלי התקנה</h3>
+        <p>מי שמשאיר כאן פרטים יקבל מייל כשתהיה גרסה של REINS Edu שלא צריך להתקין.</p>
+        <p class="privacy">הפרטים נאספים רק כדי לשלוח מייל כשהגרסה תהיה מוכנה, וכדי לדעת כמה מרצים צריכים אותה. נשמרים רק השדות שבטופס והתאריך, ו<span class="nobr">כתובת ה-IP</span> לא נשמרת. כדי למחוק את הפרטים, אפשר לכתוב אל <a href="mailto:shpanier@jce.ac.il" dir="ltr">shpanier@jce.ac.il</a>.</p>
+        <!-- The one place the Worker's address is set (waitlist/README.md). -->
+        <form id="waitlist-form" data-endpoint="https://waitlist.reins-edu.org/api/waitlist"
+              data-contact="shpanier@jce.ac.il" method="post" novalidate>
+          <div class="fields">
+            <div class="field">
+              <label for="wl-name">שם</label>
+              <input id="wl-name" name="name" type="text" maxlength="100" autocomplete="name" dir="auto" required
+                     aria-describedby="wl-name-err">
+              <p class="err" id="wl-name-err" hidden></p>
+            </div>
+            <div class="field">
+              <label for="wl-email">כתובת מייל</label>
+              <input id="wl-email" name="email" type="email" maxlength="254" autocomplete="email" dir="ltr" required
+                     aria-describedby="wl-email-err">
+              <p class="err" id="wl-email-err" hidden></p>
+            </div>
+            <div class="field">
+              <label for="wl-institution">מוסד לימודים</label>
+              <input id="wl-institution" name="institution" type="text" maxlength="150" autocomplete="organization"
+                     dir="auto" required aria-describedby="wl-institution-err">
+              <p class="err" id="wl-institution-err" hidden></p>
+            </div>
+            <div class="field">
+              <label for="wl-course">קורס <span class="opt">(לא חובה)</span></label>
+              <input id="wl-course" name="course" type="text" maxlength="150" dir="auto" aria-describedby="wl-course-err">
+              <p class="err" id="wl-course-err" hidden></p>
+            </div>
+            <div class="field">
+              <label for="wl-students">מספר הסטודנטים, בערך <span class="opt">(לא חובה)</span></label>
+              <input id="wl-students" name="students" type="number" min="1" max="10000" step="1" inputmode="numeric"
+                     aria-describedby="wl-students-err">
+              <p class="err" id="wl-students-err" hidden></p>
+            </div>
+          </div>
+          <fieldset class="field" id="wl-reason" aria-describedby="wl-reason-err">
+            <legend>הסיבה שההתקנה לא מתאימה</legend>
+            <label class="choice"><input type="radio" name="reason" value="no_computer" required> אין לי מחשב שנשאר דלוק בזמן השיעור</label>
+            <label class="choice"><input type="radio" name="reason" value="no_install"> אין לי הרשאה להתקין תוכנות</label>
+            <label class="choice"><input type="radio" name="reason" value="no_terminal"> לא נוח לי לעבוד עם טרמינל</label>
+            <label class="choice"><input type="radio" name="reason" value="other"> סיבה אחרת</label>
+            <p class="err" id="wl-reason-err" hidden></p>
+          </fieldset>
+          <div class="field" id="wl-other-wrap" hidden>
+            <label for="wl-reason-other">הסיבה, בכמה מילים</label>
+            <input id="wl-reason-other" name="reason_other" type="text" maxlength="300" dir="auto"
+                   aria-describedby="wl-reason_other-err">
+            <p class="err" id="wl-reason_other-err" hidden></p>
+          </div>
+          <div class="hp" aria-hidden="true">
+            <label for="wl-website">את השדה הזה משאירים ריק</label>
+            <input id="wl-website" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="check"><input id="wl-consent" name="consent" type="checkbox" required
+                   aria-describedby="wl-consent-err"> אפשר לשלוח לי מייל כשהגרסה בלי ההתקנה תהיה מוכנה.</label>
+            <p class="err" id="wl-consent-err" hidden></p>
+          </div>
+          <button class="btn primary" type="submit" disabled>הצטרפות לרשימת ההמתנה</button>
+          <noscript><p>הטופס צריך JavaScript. אפשר גם לשלוח את הפרטים במייל אל <span dir="ltr">shpanier@jce.ac.il</span>.</p></noscript>
+        </form>
+        <p class="wl-status" id="wl-status" role="status" aria-live="polite" tabindex="-1"></p>
       </div>
     </div>
   </section>
@@ -143,6 +255,168 @@
       });
     });
   });
+</script>
+<script type="application/json" id="wl-text">{
+  "required": "צריך למלא את השדה הזה.",
+  "email": "כתובת המייל לא נראית תקינה.",
+  "too_long": "הטקסט ארוך מדי.",
+  "students": "צריך לכתוב מספר שלם בין 1 ל-10000.",
+  "reason": "צריך לבחור אחת מהאפשרויות.",
+  "reason_other": "צריך לכתוב בכמה מילים מה הסיבה.",
+  "consent": "בלי האישור הזה לא נוכל לשלוח מייל.",
+  "invalid": "יש פרטים שצריך לתקן, והם מסומנים בטופס.",
+  "sending": "שולחים את הפרטים…",
+  "done": "תודה, הפרטים נשמרו. כשהגרסה בלי ההתקנה תהיה מוכנה, נשלח מייל.",
+  "rate": "היו יותר מדי ניסיונות בזמן קצר. אפשר לנסות שוב בעוד דקה.",
+  "failure": "הטופס לא נשלח, כנראה בגלל תקלה ברשת או בשרת. אפשר לשלוח את הפרטים במייל אל {email}."
+}</script>
+<script>
+  /* The waiting-list form: posts JSON to the address in data-endpoint (waitlist/README.md).
+     The texts come from #wl-text, so this script is the same on the English and the Hebrew page. */
+  (function () {
+    var form = document.getElementById("waitlist-form");
+    if (!form) return;
+    var T = JSON.parse(document.getElementById("wl-text").textContent);
+    var status = document.getElementById("wl-status");
+    var button = form.querySelector("button[type=submit]");
+    var otherWrap = document.getElementById("wl-other-wrap");
+    var EMAIL = /^[^\s@"(),:;<>[\]\\]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/;
+    var FIELDS = ["name", "email", "institution", "course", "students", "reason", "reason_other", "consent"];
+
+    function el(name) { return name === "reason" ? document.getElementById("wl-reason") : form.elements[name]; }
+    function focusable(name) { return name === "reason" ? form.querySelector("input[name=reason]") : form.elements[name]; }
+
+    function toggleOther() {
+      var on = form.elements.reason.value === "other";
+      otherWrap.hidden = !on;
+      form.elements.reason_other.required = on;
+    }
+    form.addEventListener("change", function (e) { if (e.target.name === "reason") toggleOther(); });
+    toggleOther();
+
+    function say(message, kind) {
+      status.className = "wl-status" + (kind ? " " + kind : "");
+      status.textContent = "";
+      var parts = message.split("{email}");
+      status.appendChild(document.createTextNode(parts[0]));
+      if (parts.length > 1) {
+        var a = document.createElement("a");
+        a.href = "mailto:" + form.dataset.contact;
+        a.dir = "ltr";
+        a.textContent = form.dataset.contact;
+        status.appendChild(a);
+        status.appendChild(document.createTextNode(parts[1]));
+      }
+    }
+
+    function clearErrors() {
+      FIELDS.forEach(function (name) {
+        var err = document.getElementById("wl-" + name + "-err");
+        err.hidden = true;
+        err.textContent = "";
+        el(name).removeAttribute("aria-invalid");
+      });
+    }
+
+    function showErrors(errors) {
+      var first = null;
+      FIELDS.forEach(function (name) {
+        if (!errors[name]) return;
+        var err = document.getElementById("wl-" + name + "-err");
+        err.textContent = errors[name];
+        err.hidden = false;
+        el(name).setAttribute("aria-invalid", "true");
+        if (!first) first = name;
+      });
+      if (first) focusable(first).focus();
+      return first !== null;
+    }
+
+    function message(name, code) {
+      if (name === "email" && code === "format") return T.email;
+      if (code === "too_long") return T.too_long;
+      if (name === "students") return T.students;
+      if (name === "reason" || name === "reason_other" || name === "consent") return T[name];
+      return T.required;
+    }
+
+    function check(data) {
+      var errors = {};
+      ["name", "email", "institution"].forEach(function (n) { if (!data[n]) errors[n] = T.required; });
+      if (data.email && !EMAIL.test(data.email)) errors.email = T.email;
+      if (data.students !== null && !(Number.isInteger(data.students) && data.students >= 1 && data.students <= 10000)) {
+        errors.students = T.students;
+      }
+      if (!data.reason) errors.reason = T.reason;
+      if (data.reason === "other" && !data.reason_other) errors.reason_other = T.reason_other;
+      if (!data.consent) errors.consent = T.consent;
+      return errors;
+    }
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      clearErrors();
+      var f = form.elements;
+      var students = f.students.value.trim();
+      var data = {
+        name: f.name.value.trim(),
+        email: f.email.value.trim(),
+        institution: f.institution.value.trim(),
+        course: f.course.value.trim(),
+        students: students === "" ? null : Number(students),
+        reason: f.reason.value,
+        reason_other: f.reason.value === "other" ? f.reason_other.value.trim() : "",
+        consent: f.consent.checked,
+        lang: document.documentElement.lang === "he" ? "he" : "en",
+        website: f.website.value
+      };
+      if (f.students.validity && f.students.validity.badInput) data.students = NaN;
+      if (showErrors(check(data))) { say(T.invalid, "bad"); return; }
+
+      var endpoint = form.dataset.endpoint || "";
+      if (!endpoint || endpoint.indexOf("REPLACE-ME") !== -1) { say(T.failure, "bad"); return; }
+
+      button.disabled = true;
+      form.setAttribute("aria-busy", "true");
+      say(T.sending);
+      var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
+      fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "omit",
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, ok: r.ok, body: j }; });
+      }).then(function (res) {
+        if (res.ok && res.body.ok) {
+          form.reset();
+          toggleOther();
+          form.hidden = true;
+          say(T.done, "good");
+          status.focus();
+        } else if (res.status === 400 && res.body.fields) {
+          var errors = {};
+          Object.keys(res.body.fields).forEach(function (n) {
+            if (FIELDS.indexOf(n) !== -1) errors[n] = message(n, res.body.fields[n]);
+          });
+          say(showErrors(errors) ? T.invalid : T.failure, "bad");
+        } else if (res.status === 429 && res.body.error === "rate_limited") {
+          say(T.rate, "bad");
+        } else {
+          say(T.failure, "bad");
+        }
+      }).catch(function () {
+        say(T.failure, "bad");
+      }).then(function () {
+        if (timer) clearTimeout(timer);
+        button.disabled = false;
+        form.removeAttribute("aria-busy");
+      });
+    });
+    button.disabled = false;
+  })();
 </script>
 </body>
 </html>

@@ -1,0 +1,18 @@
+{
+  "name": "reins-waitlist",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The waiting list for a hosted REINS Edu: a Cloudflare Worker with a D1 database.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "migrate:local": "wrangler d1 migrations apply reins-waitlist --local",
+    "migrate:remote": "wrangler d1 migrations apply reins-waitlist --remote",
+    "deploy": "wrangler deploy",
+    "test": "node test/smoke.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.162.0"
+  }
+}

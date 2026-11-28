@@ -74,6 +74,24 @@
 }
 .vc-banner > svg { width: 16px; height: 16px; flex: none; }
 
+/* A new version (app/UpdateBanner.tsx). */
+.vc-update {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 16px;
+  background: var(--c-info-soft); border-bottom: 1px solid var(--c-info-border); color: var(--c-text); font-size: var(--fs-sm);
+}
+.vc-update > svg { width: 18px; height: 18px; flex: none; color: var(--c-info); }
+.vc-update__text { flex: 1 1 320px; min-width: 0; }
+.vc-update__notes { color: var(--c-text-2); }
+.vc-update__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.vc-update__close { border: 0; background: none; color: var(--c-text-3); padding: 2px; margin-inline-start: auto; }
+.vc-update--security { background: var(--c-danger-soft); border-bottom-color: var(--c-danger-border); }
+.vc-update--security > svg { color: var(--c-danger); }
+.vc-update--done { background: var(--c-success-soft); border-bottom-color: var(--c-success-border); }
+.vc-update--done > svg { color: var(--c-success); }
+.vc-update--warn { background: var(--c-warning-soft); border-bottom-color: var(--c-warning-border); }
+.vc-update--warn > svg { color: var(--c-warning); }
+.vc-update-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
 /* A drop-down menu (the account menu). */
 .vc-menu { position: relative; }
 .vc-menu__list {

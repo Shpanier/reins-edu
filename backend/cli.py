@@ -82,7 +82,7 @@ def _open_when_ready(port: int) -> None:
 
 
 def _first_env_file() -> None:
-    """A new install: create .env with a secret for the students' login page
+    """A new install: create data/settings.env with a secret for the students' login page
     (so passwords are typed in a hidden field, not into the chat). The API key
     is added from the dashboard."""
     from backend import settings
@@ -90,6 +90,7 @@ def _first_env_file() -> None:
     path = settings.env_file()
     if path.is_file():
         return
+    path.parent.mkdir(parents=True, exist_ok=True)
     example = ROOT / ".env.example"
     if example.is_file():
         path.write_text(example.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
@@ -109,9 +110,9 @@ def main(argv: list[str] | None = None) -> None:
     from dotenv import load_dotenv
 
     _first_env_file()
-    from backend import names
+    from backend import datadir, names
 
-    load_dotenv(names.env("ENV_FILE") or ROOT / ".env")
+    load_dotenv(datadir.env_file())
 
     parser = argparse.ArgumentParser(prog="reins", description="Start REINS Edu: the lecturer's "
                                      "dashboard and the students' chat, on one port.")
@@ -135,6 +136,11 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(f"\n  Port {args.port} is used by another program. Start on a different one:\n"
                  f"      reins --port {args.port + 10}\n")
 
+    # Only now, with no other copy running on this folder: an install from before
+    # 1.1 moves its settings and database into the data folder.
+    for line in datadir.migrate():
+        print(f"  Moved into the data folder: {line}", flush=True)
+
     os.environ[names.ENV_PREFIX + "PORT"] = str(args.port)
     os.environ[names.ENV_PREFIX + "HOST"] = host
     os.environ["BACKEND_URL"] = f"http://127.0.0.1:{args.port}"
@@ -149,8 +155,15 @@ def main(argv: list[str] | None = None) -> None:
 
     import uvicorn
 
+    from backend import updates
+
     print("\n  Starting REINS Edu (the first start takes a little longer)...", flush=True)
-    uvicorn.run("backend.main:app", host=host, port=args.port, log_level="warning")
+    server = uvicorn.Server(uvicorn.Config("backend.main:app", host=host, port=args.port,
+                                           log_level="warning", timeout_graceful_shutdown=5))
+    updates.SERVER = server  # "Update now" stops it (backend/updates.py)
+    server.run()
+    if updates.restart_requested():
+        sys.exit(updates.RESTART_EXIT_CODE)  # the launcher swaps the files and starts again
 
 
 if __name__ == "__main__":

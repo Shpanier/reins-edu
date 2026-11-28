@@ -18,6 +18,7 @@ import { exercisesStrings } from "./i18n/exercises";
 import { studentsStrings } from "./i18n/students";
 import { notifyStrings } from "./i18n/notify";
 import { signinStrings } from "./i18n/signin";
+import { updatesStrings } from "./i18n/updates";
 
 const STRINGS = {
   en: {
@@ -442,15 +443,10 @@ const STRINGS = {
     // exercises panel
     exercisesTitle: "Exercises",
     newExercise: "+ New exercise",
-    uploadExercise: "⬆ Upload exercise (zip)",
-    uploadHint: "A zipped exercise folder: exercise.yaml, teacher.yaml, faq.yaml, files/",
     reloadExercises: "↻ Reload from disk",
-    exportExercise: "Export",
     sourcePackage: "package",
     stepsCount: "{n} steps",
     bankCount: "{n} bank questions",
-    uploadOk: "Installed {id}.",
-    uploadFailed: "Not installed:",
     warningsLabel: "Warnings",
     loadErrors: "Exercises that didn't load (fix the files, then reload):",
     savedToFolder: "Saving writes into the files in {f}",
@@ -974,15 +970,10 @@ const STRINGS = {
     // exercises panel
     exercisesTitle: "תרגילים",
     newExercise: "+ תרגיל חדש",
-    uploadExercise: "⬆ העלאת תרגיל (zip)",
-    uploadHint: "תיקיית תרגיל דחוסה: exercise.yaml, teacher.yaml, faq.yaml, files/",
     reloadExercises: "↻ טעינה מחדש מהתיקייה",
-    exportExercise: "ייצוא",
     sourcePackage: "חבילה",
     stepsCount: "{n} שלבים",
     bankCount: "{n} שאלות בבנק",
-    uploadOk: "{id} הותקן.",
-    uploadFailed: "לא הותקן:",
     warningsLabel: "אזהרות",
     loadErrors: "תרגילים שלא נטענו (תקנו את הקבצים וטענו מחדש):",
     savedToFolder: "השמירה נכתבת לקבצים בתיקייה {f}",
@@ -1089,7 +1080,7 @@ const STRINGS = {
 // Every string: the original table above plus one file per area (src/i18n/).
 // New strings go in the area files; a key there replaces one of the same name above.
 const AREAS = [shellStrings, reviewStrings, pacingStrings, coursesStrings, exercisesStrings, studentsStrings,
-  notifyStrings, signinStrings];
+  notifyStrings, signinStrings, updatesStrings];
 const ALL: Record<Lang, Record<string, string>> = {
   en: Object.assign({}, STRINGS.en, ...AREAS.map((a) => a.en)),
   he: Object.assign({}, STRINGS.he, ...AREAS.map((a) => a.he)),
@@ -1104,7 +1095,8 @@ export type StringKey =
   | keyof typeof exercisesStrings.en
   | keyof typeof studentsStrings.en
   | keyof typeof notifyStrings.en
-  | keyof typeof signinStrings.en;
+  | keyof typeof signinStrings.en
+  | keyof typeof updatesStrings.en;
 type Vars = Record<string, string | number>;
 /** The translate function, for passing to helpers and child components. */
 export type Translate = (key: StringKey, vars?: Vars) => string;

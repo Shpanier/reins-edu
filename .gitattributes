@@ -4,3 +4,6 @@
 *.command text eol=lf
 backend/web/** -diff linguist-generated
 uv.lock -diff linguist-generated
+# Not in the release files (git archive, .github/release.py): the project page and CI.
+site/ export-ignore
+.github/ export-ignore

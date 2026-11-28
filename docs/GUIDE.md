@@ -1,14 +1,17 @@
 # Lecturer's guide
 
 How REINS Edu (**R**eviewed **E**xplanations, **I**nstructor-**N**avigated **S**teps) works in class, and the settings behind each part. To install
-and start, see the [README](../README.md); to write exercises, see
-[examples/README.md](../examples/README.md).
+and start, see the [README](../README.md); to add a lab, see
+[New labs: the wizard](#new-labs-the-wizard); for the files a lab is made
+of, see [examples/README.md](../examples/README.md).
 
 - [Why REINS Edu](#why-reins-edu)
 - [Three ways to steer the tutor](#three-ways-to-steer-the-tutor)
+- [New labs: the wizard](#new-labs-the-wizard)
 - [Courses, students and meetings](#courses-students-and-meetings)
 - [Class-paced labs](#class-paced-labs)
 - [Sharing with students](#sharing-with-students)
+- [On a department or college server](#on-a-department-or-college-server)
 - [Privacy](#privacy)
 
 ## Why REINS Edu
@@ -236,6 +239,107 @@ client and every exercise is covered. Each lecturer's "seen up to" is in
 `notification_seen` (`POST /api/notifications/seen`). Browsers play the chime
 only after you clicked somewhere on the page.
 
+## New labs: the wizard
+
+A new lab is added in one way: *Exercises → New exercise* opens a wizard that
+builds the whole lab with your own Claude or Gemini API key.
+
+1. **Where to start.** Upload Word (.docx), PDF or PowerPoint (.pptx) files,
+   up to 5 of them and 20 MB each: an earlier exercise, slides, a worksheet.
+   Or write the idea in a few lines; with files, the lines go to the model
+   too. Then choose:
+   - the language of the lab (Hebrew or English);
+   - the type: *in class, at a shared pace* (you open the steps from the
+     dashboard, [Class-paced labs](#class-paced-labs)) or *homework* (every
+     step open from the start);
+   - the number of steps: as in the document, up to 10, or up to 20;
+   - comprehension questions after important steps, yes or no;
+   - a guided solution for each step, yes or no;
+   - the provider and the model. Claude offers Opus 5.5 (the default) and
+     Sonnet 5.5 (cheaper). Gemini lists the models your key offers, as Google
+     lists them, with the strongest chosen, so a new Gemini model appears
+     without an update. A build with Opus 5.5 costs roughly $1 to $4.
+
+   The wizard uses the key saved in *Settings*. A provider without a key gets a
+   box to paste one: it is saved only in the settings file on this computer,
+   and it does **not** change the provider or the model of the class chat. You
+   can build labs with Claude and run the class on Gemini.
+2. **The steps.** The model reads the material and proposes the steps, each a
+   title and a sentence. Rename them, rewrite them, delete, move and add steps.
+   Only then is the whole lab built, so you don't pay for building the wrong
+   structure.
+3. **Building.** A second call writes the whole lab: what students see (the
+   brief, the steps, the suggestion buttons, the tutor notes) and what only you
+   see (expected answers, expected outputs, output checks, comprehension
+   questions with model answers, the guided solution, starter files when the
+   lab needs them). The result passes the same check every lab passes; when it
+   finds errors, the model gets them back and fixes them once. It takes a few
+   minutes; closing the wizard stops it.
+4. **Draft.** The lab is installed, and *Open in the editor* opens it in the
+   exercise form. No course offers it yet: students see it only once a course
+   offers it (*Courses & students → the course → tick the exercise*).
+
+A PDF goes to the model as it is, pictures included. Word and PowerPoint files
+are read as text on this computer, tables and speaker notes included. The
+files you upload wait in a temporary folder in the data folder and are deleted
+after the build, when you close the wizard, or an hour after the last change.
+The lab keeps a copy of them in its `source/` folder, with a note in
+`source.md` (the options and the steps you approved), so it can be built again.
+Neither is ever served to students.
+
+Editing and duplicating a lab stay in the exercise form; *Reload from disk*
+reads the lab folders again after you change their files by hand. The
+dashboard no longer uploads or exports a lab as a ZIP. The lab's files that
+students download (`files/`, one ZIP per lab) are unchanged.
+
+### The guided solution
+
+With *Guided solution* on, each step gets a `solution` block in teacher.yaml:
+the actions in order (what to do, the code or commands, why, what it prints),
+common mistakes, and what to ask or stress in class. It is marked by where it
+came from: *From the document* when your file had the solution, *Written by
+the model* when it didn't. The output written in the solution is checked
+against the step's output checks (nothing is run): *checked* means it passes
+them.
+
+The exercise form shows each step's solution read-only, and *Full solution*
+shows all of them on one page, for preparing before class. The solution is for
+you only: it never reaches students, their chat or the tutor (the tutor doesn't
+see it at all). Saving the form keeps it, and every other teacher.yaml key the
+form doesn't show, with its step, also when you move steps.
+
+```yaml
+steps:
+  - expected: The squares 1 to 25, one per line.
+    expect_output:
+      - match: '^25$'
+    solution:
+      source: model            # document | model
+      checked: true            # its output passes expect_output
+      path:
+        - do: Loop over range(1, 6) and print i * i.
+          code: |
+            for i in range(1, 6):
+                print(i * i)
+          why: range stops before its end value.
+          output: |
+            1
+            4
+            9
+            16
+            25
+      mistakes:
+        - range(1, 5) stops at 4, so 25 is missing.
+      say_in_class: Ask why range(1, 6) stops at 5.
+```
+
+The API, for the lecturer only: `GET /api/wizard` (limits, which providers
+have a key), `GET /api/wizard/models?provider=anthropic|gemini`, `POST
+/api/wizard/outline` (a form: `files`, `idea`, `options` as JSON),
+`POST /api/wizard/build` (`{job_id, steps, options?}`), `GET` and `DELETE
+/api/wizard/jobs/{id}`. A key is saved with `POST /api/settings/llm` and
+`"use_for_chat": false`.
+
 ## Courses, students and meetings
 
 Everything here is in the dashboard's **Courses & students** tab.
@@ -282,7 +386,7 @@ Everything here is in the dashboard's **Courses & students** tab.
 - **More than one lecturer** can sign in to the same REINS Edu: add them with
   `uv run python scripts/add_students.py --teachers "Name"` in a terminal.
   Lecturer accounts work only in a browser on the computer that runs REINS Edu
-  (`TEACHER_LOCAL_ONLY` in `.env`).
+  (`TEACHER_LOCAL_ONLY` in `data/settings.env`).
 
 ## Class-paced labs
 
@@ -425,7 +529,8 @@ In `teacher.yaml`, per step:
 ```
 
 All of these can also be seen and changed in the dashboard's exercise editor
-(per step: expected answer, expected output, output checks).
+(per step: expected answer, expected output, output checks; the guided
+solution is shown there read-only).
 
 A long lab is easier to write as one Markdown file: `uv run python
 scripts/steps_from_markdown.py <package>/source.md` writes exercise.yaml and
@@ -462,8 +567,8 @@ students** (top of the dashboard) shows it as text and as a QR code.
 | How | When | What to do |
 |---|---|---|
 | **Quick public link** (Cloudflare) | The default: any class, any network | *Share with students → Create a public link*. The first time, the dashboard downloads `cloudflared` (or install it yourself: `brew install cloudflared`, `winget install --id Cloudflare.cloudflared`). The address is new every time, so share it at the start of each class. |
-| **A fixed address** (ngrok) | The same link all semester | Install ngrok, sign in once (`ngrok config add-authtoken <token>`), claim your free static domain at <https://dashboard.ngrok.com>, and put it in `.env` as `NGROK_DOMAIN=your-name.ngrok-free.app`. *Create a public link* then uses it. The free plan has a monthly request limit that a large class can reach. |
-| **Your own address** | A college server, your own domain or Cloudflare tunnel | Run REINS Edu there (or point your tunnel at port 8010) and set `STUDENT_URL=https://…/chat/` in `.env`: the dashboard shows it as the students' link. On a server, also set `TEACHER_LOCAL_ONLY=false` so you can reach the dashboard. |
+| **A fixed address** (ngrok) | The same link all semester | Install ngrok, sign in once (`ngrok config add-authtoken <token>`), claim your free static domain at <https://dashboard.ngrok.com>, and put it in `data/settings.env` as `NGROK_DOMAIN=your-name.ngrok-free.app`. *Create a public link* then uses it. The free plan has a monthly request limit that a large class can reach. |
+| **Your own address** | A college server, your own domain or Cloudflare tunnel | Run REINS Edu there (or point your tunnel at port 8010) and set `STUDENT_URL=https://…/chat/` in `data/settings.env`: the dashboard shows it as the students' link. On a server, also set `TEACHER_LOCAL_ONLY=false` so you can reach the dashboard. |
 | **Same Wi-Fi only** | A lab room without internet access to your computer | Start with `--lan` (`./start.sh --lan`, `start.bat --lan`). *Share with students* shows the address under "Same Wi-Fi". Your firewall may ask to allow incoming connections. |
 
 Keep the computer on, awake and online while students work: they are
@@ -472,6 +577,98 @@ they were (their conversation is replayed).
 
 Nothing in a browser can stop a student from opening another AI site: "only
 this chat" is a class rule.
+
+## On a department or college server
+
+When no computer of yours can stay on during class, REINS Edu can run on a
+Linux server of the department or the college instead. The same install line
+works there, and students reach it at the college's address. You need an
+ordinary account on the server with SSH access; the install itself needs no
+root.
+
+**1. Install.** In an SSH session on the server:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Shpanier/reins-edu/main/install.sh | bash -s -- --no-browser
+```
+
+It installs into `~/REINS-Edu`, just as on a laptop (`REINS_DIR=...` before
+`bash` for another folder), and starts REINS Edu on `127.0.0.1:8010`, which
+only the server itself can reach. `--no-browser` skips opening a browser,
+since a server has none. `curl http://127.0.0.1:8010/healthz` answers once it
+is up.
+
+**2. Open the dashboard through SSH.** The first lecturer account can only be
+created on the computer REINS Edu runs on, and with `TEACHER_LOCAL_ONLY=true`
+(the default) the dashboard works only there too. An SSH tunnel makes your
+own browser count as that computer. On your laptop:
+
+```bash
+ssh -N -L 8010:127.0.0.1:8010 you@server.example.ac.il
+```
+
+Keep it open and browse to `http://localhost:8010`. Create your account and
+enter the API key as on a laptop. (If REINS Edu also runs on your laptop, use
+`-L 8011:127.0.0.1:8010` and `http://localhost:8011`.) Leave
+`TEACHER_LOCAL_ONLY=true`: the dashboard then never faces the network, and you
+reach it through the tunnel whenever you teach.
+
+**3. Let the students in.** Pick one of these.
+
+- **The college's own HTTPS address** (recommended). Ask the IT team to point
+  an address such as `https://reins.cs.example.ac.il` at port 8010 of the
+  server, through their reverse proxy (nginx, Apache, a load balancer). The
+  proxy must pass WebSocket connections, which the chat uses, and must add the
+  `X-Forwarded-For` header: REINS Edu tells your own requests from the
+  students' by that header, and a proxy on the same server that leaves it out
+  would make every student look like the server itself. If the proxy runs on
+  another machine, start REINS Edu with `--host 0.0.0.0` and let the firewall
+  open port 8010 to the proxy only. Then set in `.env`
+  `STUDENT_URL=https://reins.cs.example.ac.il/chat/`, so *Share with students*
+  shows it (and `REINS_PUBLIC_URL=https://reins.cs.example.ac.il` if you turn
+  on Google sign-in).
+- **The campus network only.** Start with `--lan`, and students on the
+  college network open `http://<the server's address>:8010/chat/`. *Share with
+  students* shows it under "Same Wi-Fi". This is plain HTTP, so keep it to
+  the internal network.
+- **No college address at all.** The quick public link works on a server too:
+  in the dashboard, through the tunnel, *Share with students → Create a public
+  link*. It downloads `cloudflared` for Linux the first time.
+
+**4. Keep it running.** On a server, REINS Edu should start by itself after a
+reboot. With root (or through the IT team), a systemd service does it. A
+sketch, with your user name and folder:
+
+```ini
+# /etc/systemd/system/reins-edu.service
+[Unit]
+Description=REINS Edu
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=you
+WorkingDirectory=/home/you/REINS-Edu
+ExecStart=/home/you/REINS-Edu/start.sh --no-browser
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Stop the copy started in step 1 (Ctrl+C), then run
+`sudo systemctl daemon-reload && sudo systemctl enable --now reins-edu`. Add
+`--lan` or `--host 0.0.0.0` to `ExecStart` if step 3 needs it. Without root,
+run `~/REINS-Edu/start.sh --no-browser` inside `tmux` or `screen`, so it keeps
+running after you log out; it won't come back by itself after a reboot.
+
+**Updating and backups** work as on a laptop. Run the install line again
+(it keeps `.env`, `reins.db` and `data/`), then restart the service
+(`sudo systemctl restart reins-edu`). Back up the same three things.
+
+Everything in [Privacy](#privacy) holds on a server too, with "your computer"
+meaning the server: tell the IT team that the database there holds the
+students' conversations.
 
 ## Signing in without a password
 
@@ -515,8 +712,37 @@ Turn each one on in that section of *Settings*:
   computer (`TEACHER_LOCAL_ONLY`).
 - The IDE plugin still signs in with the username and password.
 
-The mail server's password and the Google client secret are kept in `.env`
-like the API key; the dashboard never shows them again.
+The mail server's password and the Google client secret are kept in
+`data/settings.env` like the API key; the dashboard never shows them again.
+
+## Updates and your data
+
+Everything that belongs to you is in one folder, `data/` inside the REINS Edu
+folder: `settings.env` (the settings and API keys), `reins.db` (accounts,
+courses, every conversation and grade), `exercises/` (your labs), `backups/`
+and `updates/`. The program never writes anywhere else, so copying `data/`
+backs up everything, and an update can replace the program without touching
+your work. `REINS_DATA_DIR` puts the folder somewhere else. An install from
+before 1.1 kept `.env` and `reins.db` next to the program: the first start of
+1.1 moves them into `data/`, with a copy in `data/backups/` first.
+
+When a new version is out, a strip at the top of the dashboard says so, with
+the version's notes and three buttons:
+
+- **Update now**: REINS Edu checks that no class is going on (no student wrote
+  in the last 10 minutes; if one did, it asks first), backs up the database and
+  the settings to `data/backups/`, downloads the new version, checks its
+  SHA-256 fingerprint, and restarts as the new version. Students are
+  disconnected for a minute or two. If the new version fails to start, the
+  previous one comes back by itself and the dashboard says so.
+- **After class** hides the strip for three hours; **Not now** until the next
+  version. A security update comes back after a day.
+
+*Settings → Check for updates* asks GitHub at once instead of waiting for the
+daily check. The button works when REINS Edu was started with `start.sh`,
+`start.command` or `start.bat` (they run `backend/launcher.py`, which restarts
+the server after an update). A copy run from a git worktree is updated with
+`git pull` instead. Running the install line again also updates.
 
 ## Privacy
 
@@ -524,8 +750,14 @@ REINS Edu is used with students, so it keeps as little as possible outside the
 lecturer's computer.
 
 - **Where data is kept.** Accounts, courses, every conversation, quiz answers
-  and grades are in `reins.db`, and exercises in `data/`, both in the
-  REINS Edu folder on your computer. Nothing is sent to the REINS Edu authors.
+  and grades are in `reins.db`, and your labs in `exercises/`, both in the data
+  folder (`data/` in the REINS Edu folder) on your computer. Nothing is sent to
+  the REINS Edu authors.
+- **The check for new versions** downloads a small file (`version.json`) from
+  GitHub at most once a day. Nothing is sent with it; GitHub sees your IP
+  address, as with any download, and counts the downloads, which is the only
+  number the authors see. `REINS_UPDATE_CHECK=off` in `data/settings.env`
+  turns it off.
 - **The LLM provider** you chose (Anthropic or Google) receives what the tutor
   needs to answer: the student's messages, the conversation so far, the lab's
   text and your tutor notes. Its own terms apply; tell your students which
@@ -539,8 +771,8 @@ lecturer's computer.
   sign-in by email, the codes go through the mail server you set; with Google
   sign-in, Google learns that the student signed in to your server, and
   REINS Edu receives only the verified email address (and keeps nothing new).
-- **The API key** is in `.env` on your computer, readable only by your user
-  account. The dashboard never shows it again after it is saved.
+- **The API key** is in `data/settings.env` on your computer, readable only by
+  your user account. The dashboard never shows it again after it is saved.
 - **Teacher-only content** (expected answers, output checks, model answers to
   quiz questions, in `teacher.yaml`) is never sent to students or to the tutor.
 

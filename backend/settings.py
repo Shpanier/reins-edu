@@ -1,4 +1,4 @@
-"""The server's own settings, kept in one file: `.env` at the top of the folder.
+"""The server's own settings, kept in one file: data/settings.env (backend/datadir.py).
 
 The dashboard's setup page writes here (the LLM provider and its API key, the
 language of the student chat), so a lecturer never has to open the file. A
@@ -15,10 +15,13 @@ from typing import Any, Optional
 
 import httpx
 
-from backend import names
+from backend import datadir, names
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "1.0.0"
+# The version of this copy of REINS Edu: the VERSION file, which a release tag
+# must match (.github/workflows/release.yml). The dashboard compares it with the
+# latest release (backend/updates.py).
+VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 
 PROVIDERS: dict[str, dict[str, str]] = {
     "anthropic": {
@@ -41,7 +44,7 @@ CHAT_LANGUAGES = ("auto", "he", "en")
 
 
 def env_file() -> Path:
-    return Path(names.env("ENV_FILE") or (ROOT / ".env"))
+    return datadir.env_file()
 
 
 _LINE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
@@ -145,31 +148,54 @@ async def test_key(provider_id: str, key: str) -> dict[str, Any]:
     if not key:
         return {"ok": False, "message": "Paste the API key first."}
     try:
-        async with httpx.AsyncClient(timeout=15) as client:
-            if provider_id == "anthropic":
-                r = await client.get("https://api.anthropic.com/v1/models", params={"limit": 1000},
-                                     headers={"x-api-key": key, "anthropic-version": "2023-06-01"})
-            else:
-                r = await client.get("https://generativelanguage.googleapis.com/v1beta/models",
-                                     params={"key": key, "pageSize": 1000})
+        status, models = await fetch_models(provider_id, key)
     except httpx.HTTPError:
         return {"ok": False, "network": True,
                 "message": "Couldn't reach the provider. Check this computer's internet connection."}
-    if r.status_code in (400, 401, 403):
+    if status in (400, 401, 403):
         return {"ok": False, "message": "The provider refused this key. Copy it again, with no spaces."}
-    if r.status_code != 200:
-        return {"ok": False, "message": f"The provider answered with an error ({r.status_code}). Try again in a minute."}
-    try:
-        body = r.json()
-        names = ([m.get("id", "") for m in body.get("data", [])] if provider_id == "anthropic"
-                 else [m.get("name", "").removeprefix("models/") for m in body.get("models", [])])
-    except ValueError:
-        names = []
+    if status != 200:
+        return {"ok": False, "message": f"The provider answered with an error ({status}). Try again in a minute."}
+    names = [m["id"] for m in models]
     wanted = _model_for(provider_id)
     model_ok = (not names) or any(n == wanted or n.startswith(wanted + "-") for n in names)
     return {"ok": True, "model": wanted, "model_ok": model_ok,
             "message": "The key works." if model_ok else
-            f"The key works, but the model '{wanted}' isn't offered to it. Change the model in .env."}
+            f"The key works, but the model '{wanted}' isn't offered to it. Change the model in data/settings.env."}
+
+
+async def fetch_models(provider_id: str, key: str, timeout: float = 15) -> tuple[int, list[dict[str, Any]]]:
+    """(HTTP status, models) as the provider lists them for this key (no tokens
+    are spent). Each model is the provider's own record plus `id`: the name to
+    send in a request. Raises httpx.HTTPError when the provider can't be reached."""
+    async with httpx.AsyncClient(timeout=timeout) as client:
+        if provider_id == "anthropic":
+            r = await client.get("https://api.anthropic.com/v1/models", params={"limit": 1000},
+                                 headers={"x-api-key": key, "anthropic-version": "2023-06-01"})
+            if r.status_code != 200:
+                return r.status_code, []
+            try:
+                return 200, [{**m, "id": m.get("id", "")} for m in r.json().get("data", [])]
+            except ValueError:
+                return 200, []
+        # Gemini: the key in a header, not in the address (where it would land in logs).
+        models: list[dict[str, Any]] = []
+        token = None
+        for _ in range(10):
+            params = {"pageSize": 1000, **({"pageToken": token} if token else {})}
+            r = await client.get("https://generativelanguage.googleapis.com/v1beta/models",
+                                 params=params, headers={"x-goog-api-key": key})
+            if r.status_code != 200:
+                return r.status_code, models
+            try:
+                body = r.json()
+            except ValueError:
+                break
+            models += [{**m, "id": m.get("name", "").removeprefix("models/")} for m in body.get("models", [])]
+            token = body.get("nextPageToken")
+            if not token:
+                break
+        return 200, models
 
 
 def _model_for(provider_id: str) -> str:
@@ -178,21 +204,25 @@ def _model_for(provider_id: str) -> str:
     return os.environ.get("STUDENT_CHAT_MODEL", "").strip() or "gemini-2.5-flash-lite"
 
 
-def save_llm(provider_id: str, key: Optional[str]) -> dict[str, Any]:
-    """Choose the provider and (when given) store its key. Applied at once."""
+def save_llm(provider_id: str, key: Optional[str], use_for_chat: bool = True) -> dict[str, Any]:
+    """Choose the provider and (when given) store its key. Applied at once.
+    use_for_chat=False only stores the key (the lab wizard does this): the
+    class chat keeps the provider and the model it has."""
     if provider_id not in PROVIDERS:
         raise ValueError("Unknown provider.")
     spec = PROVIDERS[provider_id]
     key = (key or "").strip()
     if not key and not os.environ.get(spec["key_env"], "").strip():
         raise ValueError("Paste the API key first.")
-    updates = {"LLM_PROVIDER": provider_id}
+    updates = {"LLM_PROVIDER": provider_id} if use_for_chat else {}
     if key:
         updates[spec["key_env"]] = key
-    for name, value in _FIRST_MODELS[provider_id].items():
-        if not os.environ.get(name, "").strip():
-            updates[name] = value
-    save_env(updates)
+    if use_for_chat:
+        for name, value in _FIRST_MODELS[provider_id].items():
+            if not os.environ.get(name, "").strip():
+                updates[name] = value
+    if updates:
+        save_env(updates)
     reconfigure()
     return llm_status()
 

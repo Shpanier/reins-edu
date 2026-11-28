@@ -11,6 +11,20 @@ steps:
     expect_output:
       - match: '^Python 3\.\d+'
         hint: the "Python 3.x" line
+    # The guided solution: for you only, never for students or the tutor.
+    solution:
+      source: model           # document: your file had it; model: the model wrote it
+      checked: true           # its output passes the checks above (nothing is run)
+      path:
+        - do: Open a terminal and ask Python for its version.
+          code: |
+            python3 --version
+          why: It shows which Python runs the students' programs.
+          output: |
+            Python 3.12.6
+      mistakes:
+        - On Windows the command is python, not python3.
+      say_in_class: Ask who has more than one Python installed, and how they can tell.
 
   - expected: hello.py prints the greeting.
     expected_output: |
@@ -18,6 +32,17 @@ steps:
     expect_output:
       - match: 'Hello, REINS Edu!'
         hint: the greeting
+    solution:
+      source: model
+      checked: true
+      path:
+        - do: Write one line in hello.py and run it.
+          code: |
+            print("Hello, REINS Edu!")
+          output: |
+            Hello, REINS Edu!
+      mistakes:
+        - Saving the file under another name, or not saving it before running.
     quiz:
       # always: true = asked without your approval in the dashboard.
       - q: What does the program you just ran do?
@@ -36,6 +61,24 @@ steps:
         hint: the first square
       - match: '^25$'
         hint: the last square
+    solution:
+      source: model
+      checked: true
+      path:
+        - do: Loop over range(1, 6) and print the square of each number.
+          code: |
+            for n in range(1, 6):
+                print(n * n)
+          why: range stops before its end value, so range(1, 6) gives 1 to 5.
+          output: |
+            1
+            4
+            9
+            16
+            25
+      mistakes:
+        - range(1, 5) stops at 4, so 25 is missing.
+      say_in_class: Ask why range(1, 6) stops at 5.
     quiz:
       # Without always: asked only after you approve it in the dashboard.
       - q: Why does range(1, 6) stop at 5?

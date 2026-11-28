@@ -1,16 +1,12 @@
-import os
 import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-from backend import names
+from backend import datadir
 
-# A relative DB_PATH is relative to the REINS Edu folder, not to wherever a
-# script happens to be started from.
-_FOLDER = Path(__file__).resolve().parent.parent
-DB_PATH = Path(os.environ.get("DB_PATH") or names.default_db(_FOLDER)).expanduser()
-if not DB_PATH.is_absolute():
-    DB_PATH = _FOLDER / DB_PATH
+# data/reins.db unless DB_PATH says otherwise (relative to the REINS Edu folder,
+# not to wherever a script happens to be started from): backend/datadir.py.
+DB_PATH = datadir.db_path()
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (

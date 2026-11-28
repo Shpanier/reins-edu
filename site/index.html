@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>REINS Edu: an AI tutor for programming labs that the lecturer controls</title>
   <meta name="description" content="REINS Edu (Reviewed Explanations, Instructor-Navigated Steps). Students work through a programming lab in a chat that gives hints, not solutions. The lecturer sees every chat, chooses the answers and sets the pace. Open source, runs on your own computer.">
-  <link rel="canonical" href="https://shpanier.github.io/reins-edu/">
-  <link rel="alternate" hreflang="he" href="https://shpanier.github.io/reins-edu/he/">
-  <link rel="alternate" hreflang="en" href="https://shpanier.github.io/reins-edu/">
+  <link rel="canonical" href="https://reins-edu.org/">
+  <link rel="alternate" hreflang="he" href="https://reins-edu.org/he/">
+  <link rel="alternate" hreflang="en" href="https://reins-edu.org/">
   <meta property="og:title" content="REINS Edu: the lecturer holds the reins">
   <meta property="og:description" content="An AI tutor for programming labs that the lecturer controls. Open source, runs on your own computer.">
-  <meta property="og:image" content="https://shpanier.github.io/reins-edu/img/both-sides.png">
+  <meta property="og:image" content="https://reins-edu.org/img/both-sides.png">
   <meta property="og:type" content="website">
   <link rel="icon" href="img/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
@@ -24,6 +24,7 @@
       <a href="#control">What you control</a>
       <a href="#class">A class</a>
       <a href="#install">Install</a>
+      <a href="#other">Other ways</a>
       <a href="https://github.com/Shpanier/reins-edu">GitHub</a>
       <a class="lang" href="he/" lang="he" hreflang="he">עברית</a>
     </nav>
@@ -120,6 +121,15 @@
     </div>
   </section>
 
+  <section id="wizard">
+    <div class="wrap">
+      <h2>Building a new lab</h2>
+      <p class="sub">A wizard in the dashboard builds a lab from an old exercise in Word, PDF or PowerPoint, or from a
+        few lines describing an idea, using your own Claude or Gemini key. Each step also gets a step-by-step solution
+        that only you see.</p>
+    </div>
+  </section>
+
   <section id="install">
     <div class="wrap">
       <h2>Install</h2>
@@ -138,12 +148,129 @@
         <li>The dashboard opens at <code>http://localhost:8010</code> and asks you to create your account.</li>
         <li>Then it asks for an API key from Anthropic or Google. The key stays on your computer, and you pay for
           what your class uses.</li>
-        <li>Accounts, chats and grades stay on your computer. Nothing is sent to the REINS Edu authors.</li>
+        <li>Accounts, chats and grades stay on your computer. Nothing is sent to the REINS Edu authors. GitHub counts
+          the downloads of each release, and that count is the only number the authors see.</li>
+        <li>When a new version is out, the dashboard tells you. One click updates it, and your data stays where it
+          is.</li>
       </ul>
+      <div class="cmd kit" id="claude-code">
+        <h3>Install with Claude Code</h3>
+        <p>If you work with Claude Code, it can do the install for you. Paste this prompt into Claude Code, and it
+          installs REINS Edu, starts it and troubleshoots anything that goes wrong. The prompt tells Claude never to
+          ask for your API key, which you type only in the dashboard.</p>
+        <div class="prompt"><pre>Install REINS Edu on this computer for me. It is an open-source AI tutor for programming labs: https://github.com/Shpanier/reins-edu
+
+1. Check which operating system this is, then run the matching install line so that the server keeps running after you finish:
+   macOS or Linux:  curl -fsSL https://raw.githubusercontent.com/Shpanier/reins-edu/main/install.sh | bash
+   Windows (PowerShell):  irm https://raw.githubusercontent.com/Shpanier/reins-edu/main/install.ps1 | iex
+   The first start downloads about 350 MB and takes a few minutes.
+2. Wait until http://localhost:8010/healthz answers, then open http://localhost:8010 in my browser.
+3. If something fails, read the error, fix the cause and try again. Common causes: port 8010 is busy, uv isn't on the PATH, no disk space, no internet. Tell me each fix in one sentence. Ask me before using sudo or changing anything outside the REINS-Edu folder.
+4. Never ask me for an API key and never write one into a file or into this chat. I type my Claude or Gemini key in the dashboard, which keeps it on this computer.
+5. When the dashboard is open, tell me where the program is, where my data is (the data folder), and how to start REINS Edu next time.
+6. Then tell me that new labs are built in the dashboard (Exercises, then New exercise) from a Word, PDF or PowerPoint file, or from a short idea.</pre><button type="button" data-copy>Copy</button></div>
+      </div>
       <div class="links">
         <a class="btn" href="https://github.com/Shpanier/reins-edu/blob/main/docs/GUIDE.md">Lecturer's guide</a>
         <a class="btn" href="https://github.com/Shpanier/reins-edu/blob/main/examples/README.md">Writing exercises</a>
         <a class="btn" href="https://github.com/Shpanier/reins-edu/blob/main/docs/DEVELOPMENT.md">Development</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="other">
+    <div class="wrap">
+      <h2>Other ways to use it</h2>
+      <p class="sub">Not every lecturer can install software on a computer that stays on during class. These are the
+        other ways.</p>
+      <ul class="grid two">
+        <li class="card"><h3>Let Claude Code install it</h3>
+          <p>If the terminal isn't for you, paste the prompt into Claude Code. Claude does the install and explains
+            each step.</p>
+          <p class="more"><a href="#claude-code">The prompt</a></p></li>
+        <li class="card"><h3>A department or college server</h3>
+          <p>The same install line works on a Linux server of the department or the college, and students reach it
+            at the college's address. You open the dashboard through SSH.</p>
+          <p class="more"><a href="https://github.com/Shpanier/reins-edu/blob/main/docs/GUIDE.md#on-a-department-or-college-server">Server guide</a></p></li>
+        <li class="card"><h3>A hosted version: the waiting list</h3>
+          <p>If you'd rather have a version with nothing to install, leave your details in the form below. You'll get
+            an email when it's ready.</p>
+          <p class="more"><a href="#waitlist">To the form</a></p></li>
+        <li class="card"><h3>Write to us</h3>
+          <p>For questions or help with the install, write to
+            <a href="mailto:shpanier@jce.ac.il">shpanier@jce.ac.il</a>.</p></li>
+      </ul>
+
+      <div class="wl" id="waitlist">
+        <h3>The waiting list for a hosted version</h3>
+        <p>Leave your details, and we'll email you when a version with nothing to install is ready.</p>
+        <p class="privacy">Why we ask: to email you when the hosted version is ready, and to see how many lecturers
+          need it. Only the fields in this form are stored, with the date. Your IP address is not stored. To have
+          your details deleted, email <a href="mailto:shpanier@jce.ac.il">shpanier@jce.ac.il</a>.</p>
+        <!-- The one place the Worker's address is set (waitlist/README.md). -->
+        <form id="waitlist-form" data-endpoint="https://waitlist.reins-edu.org/api/waitlist"
+              data-contact="shpanier@jce.ac.il" method="post" novalidate>
+          <div class="fields">
+            <div class="field">
+              <label for="wl-name">Name</label>
+              <input id="wl-name" name="name" type="text" maxlength="100" autocomplete="name" dir="auto" required
+                     aria-describedby="wl-name-err">
+              <p class="err" id="wl-name-err" hidden></p>
+            </div>
+            <div class="field">
+              <label for="wl-email">Email</label>
+              <input id="wl-email" name="email" type="email" maxlength="254" autocomplete="email" dir="ltr" required
+                     aria-describedby="wl-email-err">
+              <p class="err" id="wl-email-err" hidden></p>
+            </div>
+            <div class="field">
+              <label for="wl-institution">Institution</label>
+              <input id="wl-institution" name="institution" type="text" maxlength="150" autocomplete="organization"
+                     dir="auto" required aria-describedby="wl-institution-err">
+              <p class="err" id="wl-institution-err" hidden></p>
+            </div>
+            <div class="field">
+              <label for="wl-course">Course <span class="opt">(optional)</span></label>
+              <input id="wl-course" name="course" type="text" maxlength="150" dir="auto" aria-describedby="wl-course-err">
+              <p class="err" id="wl-course-err" hidden></p>
+            </div>
+            <div class="field">
+              <label for="wl-students">Number of students, roughly <span class="opt">(optional)</span></label>
+              <input id="wl-students" name="students" type="number" min="1" max="10000" step="1" inputmode="numeric"
+                     aria-describedby="wl-students-err">
+              <p class="err" id="wl-students-err" hidden></p>
+            </div>
+          </div>
+          <fieldset class="field" id="wl-reason" aria-describedby="wl-reason-err">
+            <legend>Why installing doesn't suit you</legend>
+            <label class="choice"><input type="radio" name="reason" value="no_computer" required> No computer that
+              stays on during class</label>
+            <label class="choice"><input type="radio" name="reason" value="no_install"> No permission to install
+              software</label>
+            <label class="choice"><input type="radio" name="reason" value="no_terminal"> Not comfortable with a
+              terminal</label>
+            <label class="choice"><input type="radio" name="reason" value="other"> Other</label>
+            <p class="err" id="wl-reason-err" hidden></p>
+          </fieldset>
+          <div class="field" id="wl-other-wrap" hidden>
+            <label for="wl-reason-other">The reason, in a few words</label>
+            <input id="wl-reason-other" name="reason_other" type="text" maxlength="300" dir="auto"
+                   aria-describedby="wl-reason_other-err">
+            <p class="err" id="wl-reason_other-err" hidden></p>
+          </div>
+          <div class="hp" aria-hidden="true">
+            <label for="wl-website">Leave this field empty</label>
+            <input id="wl-website" name="website" type="text" tabindex="-1" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="check"><input id="wl-consent" name="consent" type="checkbox" required
+                   aria-describedby="wl-consent-err"> You may email me when the hosted version is ready.</label>
+            <p class="err" id="wl-consent-err" hidden></p>
+          </div>
+          <button class="btn primary" type="submit" disabled>Join the waiting list</button>
+          <noscript><p>The form needs JavaScript. You can also email your details to shpanier@jce.ac.il.</p></noscript>
+        </form>
+        <p class="wl-status" id="wl-status" role="status" aria-live="polite" tabindex="-1"></p>
       </div>
     </div>
   </section>
@@ -168,6 +295,168 @@
       });
     });
   });
+</script>
+<script type="application/json" id="wl-text">{
+  "required": "Please fill this in.",
+  "email": "This doesn't look like an email address.",
+  "too_long": "This is too long.",
+  "students": "Enter a whole number from 1 to 10000.",
+  "reason": "Choose one of the options.",
+  "reason_other": "Please write the reason in a few words.",
+  "consent": "Without this tick we can't email you.",
+  "invalid": "Some details need fixing. They are marked in the form.",
+  "sending": "Sending…",
+  "done": "Thank you, your details were saved. We'll email you when the hosted version is ready.",
+  "rate": "Too many tries in a short time. Wait a minute and send again.",
+  "failure": "The form couldn't be sent, probably because of a network or server problem. Please email your details to {email} instead."
+}</script>
+<script>
+  /* The waiting-list form: posts JSON to the address in data-endpoint (waitlist/README.md).
+     The texts come from #wl-text, so this script is the same on the English and the Hebrew page. */
+  (function () {
+    var form = document.getElementById("waitlist-form");
+    if (!form) return;
+    var T = JSON.parse(document.getElementById("wl-text").textContent);
+    var status = document.getElementById("wl-status");
+    var button = form.querySelector("button[type=submit]");
+    var otherWrap = document.getElementById("wl-other-wrap");
+    var EMAIL = /^[^\s@"(),:;<>[\]\\]{1,64}@(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}$/;
+    var FIELDS = ["name", "email", "institution", "course", "students", "reason", "reason_other", "consent"];
+
+    function el(name) { return name === "reason" ? document.getElementById("wl-reason") : form.elements[name]; }
+    function focusable(name) { return name === "reason" ? form.querySelector("input[name=reason]") : form.elements[name]; }
+
+    function toggleOther() {
+      var on = form.elements.reason.value === "other";
+      otherWrap.hidden = !on;
+      form.elements.reason_other.required = on;
+    }
+    form.addEventListener("change", function (e) { if (e.target.name === "reason") toggleOther(); });
+    toggleOther();
+
+    function say(message, kind) {
+      status.className = "wl-status" + (kind ? " " + kind : "");
+      status.textContent = "";
+      var parts = message.split("{email}");
+      status.appendChild(document.createTextNode(parts[0]));
+      if (parts.length > 1) {
+        var a = document.createElement("a");
+        a.href = "mailto:" + form.dataset.contact;
+        a.dir = "ltr";
+        a.textContent = form.dataset.contact;
+        status.appendChild(a);
+        status.appendChild(document.createTextNode(parts[1]));
+      }
+    }
+
+    function clearErrors() {
+      FIELDS.forEach(function (name) {
+        var err = document.getElementById("wl-" + name + "-err");
+        err.hidden = true;
+        err.textContent = "";
+        el(name).removeAttribute("aria-invalid");
+      });
+    }
+
+    function showErrors(errors) {
+      var first = null;
+      FIELDS.forEach(function (name) {
+        if (!errors[name]) return;
+        var err = document.getElementById("wl-" + name + "-err");
+        err.textContent = errors[name];
+        err.hidden = false;
+        el(name).setAttribute("aria-invalid", "true");
+        if (!first) first = name;
+      });
+      if (first) focusable(first).focus();
+      return first !== null;
+    }
+
+    function message(name, code) {
+      if (name === "email" && code === "format") return T.email;
+      if (code === "too_long") return T.too_long;
+      if (name === "students") return T.students;
+      if (name === "reason" || name === "reason_other" || name === "consent") return T[name];
+      return T.required;
+    }
+
+    function check(data) {
+      var errors = {};
+      ["name", "email", "institution"].forEach(function (n) { if (!data[n]) errors[n] = T.required; });
+      if (data.email && !EMAIL.test(data.email)) errors.email = T.email;
+      if (data.students !== null && !(Number.isInteger(data.students) && data.students >= 1 && data.students <= 10000)) {
+        errors.students = T.students;
+      }
+      if (!data.reason) errors.reason = T.reason;
+      if (data.reason === "other" && !data.reason_other) errors.reason_other = T.reason_other;
+      if (!data.consent) errors.consent = T.consent;
+      return errors;
+    }
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      clearErrors();
+      var f = form.elements;
+      var students = f.students.value.trim();
+      var data = {
+        name: f.name.value.trim(),
+        email: f.email.value.trim(),
+        institution: f.institution.value.trim(),
+        course: f.course.value.trim(),
+        students: students === "" ? null : Number(students),
+        reason: f.reason.value,
+        reason_other: f.reason.value === "other" ? f.reason_other.value.trim() : "",
+        consent: f.consent.checked,
+        lang: document.documentElement.lang === "he" ? "he" : "en",
+        website: f.website.value
+      };
+      if (f.students.validity && f.students.validity.badInput) data.students = NaN;
+      if (showErrors(check(data))) { say(T.invalid, "bad"); return; }
+
+      var endpoint = form.dataset.endpoint || "";
+      if (!endpoint || endpoint.indexOf("REPLACE-ME") !== -1) { say(T.failure, "bad"); return; }
+
+      button.disabled = true;
+      form.setAttribute("aria-busy", "true");
+      say(T.sending);
+      var ctrl = typeof AbortController === "function" ? new AbortController() : null;
+      var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 15000) : null;
+      fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+        credentials: "omit",
+        signal: ctrl ? ctrl.signal : undefined
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, ok: r.ok, body: j }; });
+      }).then(function (res) {
+        if (res.ok && res.body.ok) {
+          form.reset();
+          toggleOther();
+          form.hidden = true;
+          say(T.done, "good");
+          status.focus();
+        } else if (res.status === 400 && res.body.fields) {
+          var errors = {};
+          Object.keys(res.body.fields).forEach(function (n) {
+            if (FIELDS.indexOf(n) !== -1) errors[n] = message(n, res.body.fields[n]);
+          });
+          say(showErrors(errors) ? T.invalid : T.failure, "bad");
+        } else if (res.status === 429 && res.body.error === "rate_limited") {
+          say(T.rate, "bad");
+        } else {
+          say(T.failure, "bad");
+        }
+      }).catch(function () {
+        say(T.failure, "bad");
+      }).then(function () {
+        if (timer) clearTimeout(timer);
+        button.disabled = false;
+        form.removeAttribute("aria-busy");
+      });
+    });
+    button.disabled = false;
+  })();
 </script>
 </body>
 </html>

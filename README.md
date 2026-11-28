@@ -43,8 +43,9 @@ This puts REINS Edu in a `REINS-Edu` folder in your home folder and starts it.
 The first start downloads about 350 MB and takes a few minutes; later starts
 take seconds. The dashboard opens in your browser.
 
-> Prefer to download it yourself? Download the ZIP from GitHub (*Code → Download
-> ZIP*), unzip it anywhere, and start it as below.
+> To download it yourself instead, take `reins-edu.zip` (or `reins-edu.tar.gz`)
+> from the [latest release](https://github.com/Shpanier/reins-edu/releases/latest),
+> unzip it anywhere, and start it as below.
 
 ## Start
 
@@ -71,7 +72,7 @@ computer won't go to sleep while it runs. The dashboard is at
    - **Google Gemini**: <https://aistudio.google.com/apikey>
 
    The key is checked with the provider before it is saved, and it is stored
-   only on your computer, in the file `.env` in the REINS Edu folder. You pay the
+   only on your computer, in `data/settings.env` in the REINS Edu folder. You pay the
    provider for what your class uses. You can change it any time in
    **Settings** (the status button at the top of the dashboard).
 
@@ -98,30 +99,45 @@ Want a link that never changes? See [Sharing with students](docs/GUIDE.md#sharin
 
 ## Add an exercise
 
-An exercise is a **package**: a folder with a few text files.
+*Exercises → New exercise* opens a wizard. Upload a Word, PDF or PowerPoint
+file (an earlier exercise, slides, a worksheet), or write the idea in a few
+lines, and choose the language, the type (in class or homework), the number of
+steps, comprehension questions and a guided solution. With your own Claude or
+Gemini API key, the model proposes the list of steps; you edit it, and then
+the whole lab is built, checked and installed. A build with Claude Opus 5.5
+costs roughly $1 to $4.
+
+Then offer it in a course (*Courses & students → the course → tick the
+exercise*): students see it only then. Every text, expected answer and output
+check can be changed in the exercise form. See
+[New labs: the wizard](docs/GUIDE.md#new-labs-the-wizard) in the lecturer's
+guide.
+
+A lab is a folder of text files:
 
 ```
 my-lab/
   exercise.yaml   what students and the tutor see: the brief, the steps
-  teacher.yaml    only for you: expected answers and output checks, quiz questions
+  teacher.yaml    only for you: expected answers and output checks, quiz questions, the guided solution
   faq.yaml        optional: common questions with ready answers
   files/          optional: what students download
+  source/         the files the lab was built from; never served
 ```
 
-Zip the folder and drop it on the **Exercises** tab. The upload is checked
-first and tells you what to fix. Then offer it in a course (*Courses &
-students*). To start, copy the sample lab in [`examples/first-lab`](examples/first-lab)
-and read [examples/README.md](examples/README.md). Simple exercises can also be
-written directly in the dashboard (*Exercises → New exercise*).
+[examples/README.md](examples/README.md) describes every file, with a small
+sample lab.
 
 ## Update, back up, move
 
-- **Update**: run the install line again (or download the new ZIP over the old
-  folder). Your settings, database and exercises are kept.
-- **Back up or move to another computer**: copy three things from the
-  REINS Edu folder: `.env` (settings and API key), `reins.db` (accounts,
-  courses and every conversation) and `data/` (your exercises). *Settings*
-  shows where they are.
+- **Update**: when a new version is out, the dashboard says so at the top, with
+  **Update now**. REINS Edu backs up your data, installs the new version and
+  restarts by itself; if the new version doesn't start, the previous one comes
+  back. Running the install line again also updates. An install from before
+  version 1.1 has no button yet: run the install line once.
+- **Back up or move to another computer**: copy the `data` folder inside the
+  REINS Edu folder. Everything that is yours is there: `settings.env` (settings
+  and API key), `reins.db` (accounts, courses and every conversation) and
+  `exercises/` (your labs). Updates never touch it. *Settings* shows where it is.
 
 ## Trouble?
 
@@ -138,7 +154,7 @@ written directly in the dashboard (*Exercises → New exercise*).
 - [Lecturer's guide](docs/GUIDE.md): review mode, class pacing, questions to
   students, the question bank, courses and meetings, signing in with an email
   code or Google, privacy.
-- [Writing exercises](examples/README.md): the package format.
+- [The files of a lab](examples/README.md): the package format.
 - [Development](docs/DEVELOPMENT.md): running from source, tests, the
   dashboard's design system, the MCP tools for writing exercises with a coding
   agent.

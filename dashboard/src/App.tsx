@@ -27,6 +27,7 @@ import { markShared, Onboarding } from "./app/Onboarding";
 import { SettingsModal } from "./app/SettingsModal";
 import { ShareModal } from "./app/ShareModal";
 import { ConnectionBanner, Rail, type Tab } from "./app/Topbar";
+import { UpdateBanner } from "./app/UpdateBanner";
 import { useNotifications } from "./app/useNotifications";
 import { NotificationBell, NotificationPopups } from "./app/Notifications";
 import { exerciseTitle } from "./lib/exerciseOrder";
@@ -324,6 +325,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
         />
         <div className="vc-app__page">
         <ConnectionBanner />
+        <UpdateBanner />
         <main className="vc-main">
           {/* The class page stays mounted while another tab is open, so a
               half-written answer or note isn't lost by looking something up. */}

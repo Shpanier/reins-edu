@@ -32,4 +32,5 @@ fi
 if [ ! -d .venv ]; then
   echo "==> First start: downloading the packages (about 350 MB, a few minutes)..."
 fi
-exec uv run --frozen python -m backend.cli "$@"
+# The launcher runs the server, and runs it again after an update from the dashboard.
+exec uv run --frozen python -m backend.launcher "$@"

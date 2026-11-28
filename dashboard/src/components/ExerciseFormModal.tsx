@@ -1,7 +1,9 @@
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { AlertCircle, ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, Eye, EyeOff, Plus, Trash2, XCircle } from "lucide-react";
+import { AlertCircle, ArrowDown, ArrowUp, BookOpen, CheckCircle2, ChevronDown, ChevronRight, Eye, EyeOff, Plus, Trash2,
+         XCircle } from "lucide-react";
 import { api } from "../api";
-import type { AnswerInChat, FullExercise, NewExercise, ParamLabel, QuizReview, StepDraft, Variant } from "../types";
+import type { AnswerInChat, FullExercise, NewExercise, ParamLabel, QuizReview, StepDraft, StepSolution, Variant }
+  from "../types";
 import { scanBriefRefs, substituteBrief, type BriefRef } from "../params";
 import { useLang, type StringKey, type Translate } from "../i18n";
 import { useFeatures } from "../app/features";
@@ -39,16 +41,83 @@ interface StepRow {
   questions: string;
   expected_output: string;
   checks: { match: string; hint: string }[];
+  /** Where the step was when the form opened (1-based; 0 = new): its teacher-only
+   *  keys the form doesn't show (quiz, the guided solution) move with it. */
+  from: number;
+  /** The guided solution, read-only here. */
+  solution: StepSolution | null;
 }
-const toRow = (s: StepDraft): StepRow => ({
+const toRow = (s: StepDraft, i: number): StepRow => ({
   title: s.title ?? "", text: s.text ?? "", minutes: s.minutes != null ? String(s.minutes) : "",
   expected: s.expected ?? "", questions: s.questions != null ? String(s.questions) : "",
   expected_output: s.expected_output ?? "",
   checks: (s.expect_output ?? []).map((c) => ({ match: c.match, hint: c.hint ?? "" })),
+  from: i + 1,
+  solution: s.solution ?? null,
 });
 const blankStep = (): StepRow => ({
-  title: "", text: "", minutes: "", expected: "", questions: "", expected_output: "", checks: [],
+  title: "", text: "", minutes: "", expected: "", questions: "", expected_output: "", checks: [], from: 0,
+  solution: null,
 });
+
+/** A step's guided solution, read-only: where it came from, whether its output
+ *  passes the step's checks, and the actions in order. */
+export function SolutionView({ solution, open }: { solution: StepSolution; open?: boolean }) {
+  const { t } = useLang();
+  const body = (
+    <>
+      <ol className="vc-solution__path">
+        {solution.path.map((a, i) => (
+          <li key={i}>
+            <div dir={textDir(a.do)}>{a.do}</div>
+            {a.code && <pre className="vc-solution__code" dir="ltr">{a.code}</pre>}
+            {a.why && <div className="u-sm u-soft" dir={textDir(a.why)}>{t("exfSolutionWhy")}: {a.why}</div>}
+            {a.output && (
+              <>
+                <div className="u-xs u-muted u-mt-4">{t("exfSolutionOutput")}</div>
+                <pre className="vc-solution__code vc-solution__output" dir="ltr">{a.output}</pre>
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+      {!!solution.mistakes?.length && (
+        <>
+          <div className="vc-exercises-sub">{t("exfSolutionMistakes")}</div>
+          <ul className="vc-exercises-list u-sm">
+            {solution.mistakes.map((m, i) => <li key={i} dir={textDir(m)}>{m}</li>)}
+          </ul>
+        </>
+      )}
+      {solution.say_in_class && (
+        <p className="u-sm u-mt-8" dir={textDir(solution.say_in_class)}>
+          <span className="u-bold">{t("exfSolutionSay")}: </span>{solution.say_in_class}
+        </p>
+      )}
+    </>
+  );
+  const chips = (
+    <span className="u-row u-wrap u-gap-6">
+      <span className="vc-badge vc-badge--brand">
+        {solution.source === "document" ? t("exfSolutionDoc") : t("exfSolutionModel")}
+      </span>
+      <span className={solution.checked ? "vc-badge vc-badge--success" : "vc-badge"}>
+        {solution.checked ? t("exfSolutionChecked") : t("exfSolutionUnchecked")}
+      </span>
+    </span>
+  );
+  if (open) return <div className="vc-solution">{chips}<div className="u-mt-8">{body}</div></div>;
+  return (
+    <details className="vc-solution">
+      <summary>
+        <span className="u-bold">{t("exfSolution")}</span>
+        {chips}
+      </summary>
+      <p className="vc-hint u-mt-8">{t("exfSolutionHint")}</p>
+      {body}
+    </details>
+  );
+}
 
 const blankVariant = (): VariantDraft => ({ id: "", paramsText: "{}", tests: [{ input: "", expected_output: "" }] });
 
@@ -175,7 +244,7 @@ export function ExerciseFormModal({
     () => !initial || !!initial.implicit_variant || isSameForAll(initial.variants));
   const [variants, setVariants] = useState<VariantDraft[]>(
     () => (!initial || initial.implicit_variant || isSameForAll(initial.variants) ? [blankVariant()] : initVariants(initial)));
-  const [steps, setSteps] = useState<StepRow[]>(() => (initial?.steps ?? []).map(toRow));
+  const [steps, setSteps] = useState<StepRow[]>(() => (initial?.steps ?? []).map((s, i) => toRow(s, i)));
   const [tutorNotes, setTutorNotes] = useState(initial?.tutor_notes ?? "");
   const [language, setLanguage] = useState(initial?.language ?? "");
   const [courseName, setCourseName] = useState(initial?.course_name ?? "");
@@ -190,6 +259,7 @@ export function ExerciseFormModal({
   const [resumeMinutes, setResumeMinutes] = useState(
     initial?.resume_minutes_set && initial.resume_minutes != null ? String(initial.resume_minutes) : "");
   const [preview, setPreview] = useState<number | null>(null);
+  const [fullSolution, setFullSolution] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [open, setOpen] = useState<Record<SectionKey, boolean>>(
@@ -311,6 +381,10 @@ export function ExerciseFormModal({
         title: st.title.trim(), text: st.text, minutes, expected: st.expected, questions,
         expected_output: st.expected_output,
         expect_output: checks.map((c) => ({ match: c.match, hint: c.hint.trim() || null })),
+        // The server keeps what the form doesn't edit (quiz, the guided solution) with the step it was.
+        from_step: st.from,
+        // A copy takes the solution with it; an edit leaves the one in the files as it is.
+        ...(mode === "duplicate" && st.solution ? { solution: st.solution } : {}),
       });
     }
 
@@ -547,11 +621,16 @@ export function ExerciseFormModal({
                  extra={steps.length > 0 ? <span className="vc-badge">{stepCount}</span> : undefined}>
           {steps.length === 0 && <p className="u-sm u-muted u-mb-12">{t("exfNoSteps")}</p>}
           {steps.length > 0 && (
-            <div className="u-mb-12">
+            <div className="u-row u-wrap u-gap-8 u-mb-12">
               <Button size="sm" variant="quiet" icon={shownStep === null ? <Eye /> : <EyeOff />}
                       onClick={() => setPreview(shownStep === null ? 0 : null)}>
                 {shownStep === null ? t("exfPreviewSteps") : t("exfHidePreview")}
               </Button>
+              {steps.some((st) => st.solution) && (
+                <Button size="sm" variant="quiet" icon={<BookOpen />} onClick={() => setFullSolution(true)}>
+                  {t("exfFullSolution")}
+                </Button>
+              )}
             </div>
           )}
           {shownStep !== null && (
@@ -639,6 +718,7 @@ export function ExerciseFormModal({
                       onClick={() => { touch(); patchStep(i, { checks: [...st.checks, { match: "", hint: "" }] }); }}>
                 {t("exfAddCheck")}
               </Button>
+              {st.solution && <SolutionView solution={st.solution} />}
             </div>
           ))}
           <Button size="sm" icon={<Plus />} onClick={() => { touch(); setSteps((xs) => [...xs, blankStep()]); }}>
@@ -804,6 +884,28 @@ export function ExerciseFormModal({
           )}
         </Section>
       </div>
+      {fullSolution && (
+        <Modal size="lg" title={t("exfFullSolutionTitle")} onClose={() => setFullSolution(false)}
+               subtitle={initial && <span className="vc-mono" dir="ltr">{initial.exercise_id}</span>}
+               footer={<><span className="u-push" /><Button onClick={() => setFullSolution(false)}>{t("close")}</Button></>}>
+          <p className="u-sm u-soft u-mb-12">{t("exfFullSolutionHint")}</p>
+          {steps.map((st, i) => (
+            <section key={i} className="vc-exercises-step">
+              <h3 className="u-md u-mb-8" dir={textDir(st.title)}>
+                {t("exfStepOf", { n: i + 1, total: steps.length, title: st.title })}
+              </h3>
+              {st.expected.trim() && (
+                <p className="u-sm u-mb-8" dir={textDir(st.expected)}>
+                  <span className="u-bold">{t("exfExpectedShort")}: </span>{st.expected}
+                </p>
+              )}
+              {st.solution ? <SolutionView solution={st.solution} open /> : (
+                <p className="u-sm u-muted">{t("exfFullSolutionNone")}</p>
+              )}
+            </section>
+          ))}
+        </Modal>
+      )}
     </Modal>
   );
 }

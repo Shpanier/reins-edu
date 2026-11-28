@@ -1,0 +1,48 @@
+import { defineStrings } from "./define";
+
+// New versions: the banner at the top of the dashboard and the settings' check
+// (app/UpdateBanner.tsx, backend/updates.py).
+export const updatesStrings = defineStrings(
+  {
+    updAvailable: "Version {v} of REINS Edu is out.",
+    updSecurity: "Version {v} of REINS Edu is a security update.",
+    updNow: "Update now",
+    updLater: "After class",
+    updDismiss: "Not now",
+    updGit: "This copy is managed with git: update it with git pull.",
+    updLauncher: "To update from here, start REINS Edu with start.sh, start.command or start.bat.",
+    updClassTitle: "A class is going on",
+    updClassBody: "Students wrote {n:one message|# messages} in the last {m} minutes. The update restarts the server, and every student is disconnected for a minute or two.",
+    updClassConfirm: "Update anyway",
+    updWorking: "Updating to version {v}. The server restarts in a minute or two, and this page reconnects by itself.",
+    updDone: "REINS Edu was updated to version {v}.",
+    updRolledBack: "Version {to} didn't start, so REINS Edu went back to version {from}. Nothing in your data changed.",
+    updFailed: "The update to version {to} didn't go in, and REINS Edu stayed on version {from}.",
+    updError: "The update didn't start",
+    updCheck: "Check for updates",
+    updLatest: "This is the latest version.",
+    updCheckFailed: "Couldn't reach GitHub to check for a new version.",
+    updOff: "The check for new versions is turned off (REINS_UPDATE_CHECK).",
+  },
+  {
+    updAvailable: "גרסה {v} של REINS Edu זמינה.",
+    updSecurity: "גרסה {v} של REINS Edu היא עדכון אבטחה.",
+    updNow: "עדכון עכשיו",
+    updLater: "אחרי השיעור",
+    updDismiss: "לא עכשיו",
+    updGit: "העותק הזה מנוהל ב-git, ומעדכנים אותו עם git pull.",
+    updLauncher: "כדי לעדכן מכאן, צריך להפעיל את REINS Edu דרך start.sh, start.command או start.bat.",
+    updClassTitle: "יש שיעור פעיל",
+    updClassBody: "סטודנטים כתבו {n:הודעה אחת|# הודעות} ב-{m} הדקות האחרונות. העדכון מפעיל את השרת מחדש, וכל הסטודנטים מתנתקים לדקה או שתיים.",
+    updClassConfirm: "לעדכן בכל זאת",
+    updWorking: "מעדכנים לגרסה {v}. השרת יעלה מחדש בעוד דקה או שתיים, והדף יתחבר שוב לבד.",
+    updDone: "REINS Edu עודכן לגרסה {v}.",
+    updRolledBack: "גרסה {to} לא עלתה, ולכן REINS Edu חזר לגרסה {from}. הנתונים לא השתנו.",
+    updFailed: "העדכון לגרסה {to} לא הותקן, ו-REINS Edu נשאר בגרסה {from}.",
+    updError: "העדכון לא התחיל",
+    updCheck: "בדיקת עדכונים",
+    updLatest: "זו הגרסה האחרונה.",
+    updCheckFailed: "לא הצלחנו להגיע ל-GitHub כדי לבדוק אם יש גרסה חדשה.",
+    updOff: "הבדיקה של גרסאות חדשות כבויה (REINS_UPDATE_CHECK).",
+  },
+);

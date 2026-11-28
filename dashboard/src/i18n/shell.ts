@@ -103,7 +103,7 @@ export const shellStrings = defineStrings(
     setEnv: "Settings file",
     setData: "Exercises and files",
     setDb: "Database",
-    setBackupHint: "To back up REINS Edu or move it to another computer, copy these three.",
+    setBackupHint: "To back up REINS Edu or move it to another computer, copy these. In an install from version 1.1 on, all three are in the data folder.",
     setSaved: "Saved.",
 
     // the students' link
@@ -245,7 +245,7 @@ export const shellStrings = defineStrings(
     setEnv: "קובץ ההגדרות",
     setData: "תרגילים וקבצים",
     setDb: "מסד הנתונים",
-    setBackupHint: "כדי לגבות את REINS Edu או להעביר למחשב אחר, העתיקו את שלושת אלה.",
+    setBackupHint: "כדי לגבות את REINS Edu או להעביר למחשב אחר, העתיקו את שלושת אלה. בהתקנה מגרסה 1.1 והלאה כולם נמצאים בתיקיית הנתונים (data).",
     setSaved: "נשמר.",
 
     shTitle: "שיתוף עם הסטודנטים",

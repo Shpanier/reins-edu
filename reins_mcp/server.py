@@ -15,12 +15,10 @@ Register it with Claude Code once (scripts/install_mcp.sh does this):
 It reaches the server at REINS_URL (default http://127.0.0.1:8010) with the
 local key the server keeps in the private data folder (.local-token).
 """
-import io
 import json
 import os
 import shutil
 import sys
-import zipfile
 from pathlib import Path
 from typing import Any, Optional
 
@@ -242,17 +240,21 @@ def push_exercise(folder: str, course_id: Optional[str] = None, make_default: bo
 
 @mcp.tool(annotations=WRITE)
 def export_exercise(exercise_id: str) -> dict:
-    """Copy an installed exercise into drafts/ (a new folder) to edit it there,
-    then push_exercise it again."""
-    data = _call("GET", f"/api/exercises/{exercise_id}/export")
+    """Copy an installed exercise package into drafts/ (a new folder) to edit it
+    there, then push_exercise it again. Its solution/ folder is left out."""
+    ex = _call("GET", f"/api/exercises/{exercise_id}")
+    folder = Path(ex.get("folder") or "")
+    if not ex.get("folder") or not (folder / packages.EXERCISE_FILE).is_file():
+        raise RuntimeError(
+            f"'{exercise_id}' isn't an installed package (a bundled sample, or one written in the "
+            "dashboard's form): there is no package folder to copy.")
     target = packages.stamped(_drafts(), f"{exercise_id}-edit")
-    with zipfile.ZipFile(io.BytesIO(data)) as z:
-        z.extractall(target)
-    inner = target / exercise_id
-    if inner.is_dir():  # the zip holds <exercise_id>/...
-        for p in inner.iterdir():
-            shutil.move(str(p), target / p.name)
-        inner.rmdir()
+
+    def skip(where: str, names: list[str]) -> list[str]:
+        top = Path(where) == folder
+        return [n for n in names if n in (".DS_Store", "__pycache__", ".git") or (top and n == "solution")]
+
+    shutil.copytree(folder, target, ignore=skip)
     return {"folder": str(target), "files": sorted(p.name for p in target.iterdir())}
 
 

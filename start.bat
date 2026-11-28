@@ -35,10 +35,7 @@ if errorlevel 1 (
 if not exist .venv (
   echo ==^> First start: downloading the packages ^(about 350 MB, a few minutes^)...
 )
-uv run --frozen python -m backend.cli %*
-if errorlevel 1 (
-  echo.
-  echo REINS Edu stopped with an error ^(see above^).
-  pause
-)
-endlocal
+rem The launcher runs the server, and runs it again after an update from the dashboard.
+rem The rest is on the same line on purpose: Windows reads a .bat file line by line while
+rem it runs, and an update may have replaced this file in the meantime.
+uv run --frozen python -m backend.launcher %* || (echo. & echo REINS Edu stopped with an error ^(see above^). & pause) & endlocal & exit /b

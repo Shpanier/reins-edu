@@ -129,6 +129,8 @@ class LlmRequest(BaseModel):
     provider: str
     # None or empty: keep the key already stored for this provider.
     api_key: Optional[str] = None
+    # False: only store the key (the lab wizard); the class chat keeps its provider.
+    use_for_chat: bool = True
 
 
 @router.post("/settings/llm/test")
@@ -142,7 +144,8 @@ async def test_llm(req: LlmRequest, teacher: dict = Depends(deps.require_teacher
 
 @router.post("/settings/llm")
 async def save_llm(req: LlmRequest, teacher: dict = Depends(deps.require_teacher)):
-    """Store the provider and key in .env and use them from now on. The key is
+    """Store the provider and key in the settings file and use them from now
+    on (use_for_chat=False: only the key, for the lab wizard). The key is
     checked first; a key the provider refuses is not saved (a network failure
     doesn't block saving: the lecturer may be offline while setting up)."""
     spec = settings.PROVIDERS.get(req.provider)
@@ -153,7 +156,7 @@ async def save_llm(req: LlmRequest, teacher: dict = Depends(deps.require_teacher
     if not check["ok"] and not check.get("network"):
         raise HTTPException(422, check["message"])
     try:
-        status = settings.save_llm(req.provider, key or None)
+        status = settings.save_llm(req.provider, key or None, use_for_chat=req.use_for_chat)
     except ValueError as e:
         raise HTTPException(422, str(e))
     if check["ok"]:

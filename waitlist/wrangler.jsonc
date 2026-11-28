@@ -1,0 +1,53 @@
+// The waiting list for a hosted REINS Edu. See README.md for the one-time setup.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "reins-waitlist",
+  "main": "src/index.js",
+  // One plain ES module with no imports: uploaded as written, no bundling step.
+  "no_bundle": true,
+  // Pinned: the newest date the pinned wrangler's local runtime supports, so `wrangler dev` runs
+  // what production runs. Move it forward together with wrangler, then run the smoke test.
+  "compatibility_date": "2026-11-20",
+
+  // Answers only at https://waitlist.reins-edu.org (a Workers Custom Domain: Cloudflare keeps its
+  // DNS record and certificate). The workers.dev address is off.
+  "routes": [{ "pattern": "waitlist.reins-edu.org", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "reins-waitlist",
+      // From `npx wrangler d1 create reins-waitlist` (28.11.2026). Not a secret: it works
+      // only with the account's own login.
+      "database_id": "bbb0c46d-e137-4e98-b413-42320324b2a6",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // Workers Rate Limiting. The counters live in Cloudflare's rate limiter for one period and are
+  // never written to the database. The period can only be 10 or 60 seconds (see README.md).
+  // namespace_id is any positive integer that is unique within the Cloudflare account.
+  "ratelimits": [
+    { "name": "SIGNUP_LIMITER", "namespace_id": "48101", "simple": { "limit": 3, "period": 60 } },
+    { "name": "ADMIN_LIMITER", "namespace_id": "48102", "simple": { "limit": 20, "period": 60 } }
+  ],
+
+  "vars": {
+    // A ceiling on new sign-ups per day (UTC) for the whole list, whoever sends them.
+    "DAILY_CAP": "200"
+  },
+  // The admin password is a secret, never a var: `npx wrangler secret put WAITLIST_PASSWORD`.
+
+  // Workers Logs would keep each request's metadata (address, headers, location) for days.
+  // This Worker promises to keep none, so persistent logs and traces stay off.
+  // `npx wrangler tail` still shows live errors while you watch; nothing is stored.
+  "observability": {
+    "enabled": false,
+    "logs": { "enabled": false, "invocation_logs": false },
+    "traces": { "enabled": false }
+  },
+
+  "send_metrics": false
+}

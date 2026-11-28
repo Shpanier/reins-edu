@@ -1,5 +1,5 @@
-"""Exercise packages: one folder per exercise, in the lecturer's private data
-folder (REINS_DATA_DIR, default ../ReinsPrivateData next to the code). The
+"""Exercise packages: one folder per exercise, in the lecturer's data folder
+(backend/datadir.py: REINS_DATA_DIR, ../ReinsPrivateData, or data/). The
 folder is the source of truth: the server loads it, the dashboard writes its
 edits back into it, and nothing in it goes to git.
 
@@ -7,17 +7,21 @@ edits back into it, and nothing in it goes to git.
       exercise.yaml   what students and the tutor see (same keys as config/exercises/*.yaml;
                       `variants` is optional)
       teacher.yaml    teacher-only, per step: expected, os_check, evidence, questions, and for a
-                      class-paced lab (backend/pacing.py) expect_output and quiz; and notes
+                      class-paced lab (backend/pacing.py) expect_output and quiz; the guided
+                      solution (solution); and notes
       faq.yaml        the question bank (backend/bank.py), optional
       files/          what students download: served as one zip (`download:` in exercise.yaml,
                       default <exercise_id>.zip) and file by file, at /api/files/<name>
       solution/       the lecturer's solution; never served
+      source/         the files a lab was built from (the dashboard's wizard); never served
       source.md       where it came from (slides, a Word file); never served
 
-Packages are written in the lecturer's own Claude Code session (the exercise
-skill) and installed with the MCP tool push_exercise, or uploaded as a zip in
-the dashboard; either way they pass validate_package() first.
+Packages are built in the dashboard's wizard (backend/wizard.py) from the
+lecturer's files or idea, or written in the lecturer's own Claude Code session
+and installed with the MCP tool push_exercise; either way they pass
+validate_package() and install_folder() installs them.
 """
+import copy
 import io
 import logging
 import os
@@ -32,19 +36,12 @@ from typing import Any, Optional
 
 import yaml
 
-from backend import bank, names, portability, terminal, textutil
+from backend import bank, datadir, portability, terminal, textutil
 
 logger = logging.getLogger(__name__)
 
 _REPO = Path(__file__).resolve().parent.parent
-def _default_data_dir() -> Path:
-    """A lecturer who already keeps the private folder next to the code
-    (../ReinsPrivateData) stays with it. A new install keeps its data in
-    data/, inside the folder and never in git."""
-    return names.private_dir(_REPO.parent) or _REPO / "data"
-
-
-DATA_DIR = Path(names.env("DATA_DIR") or _default_data_dir()).expanduser()
+DATA_DIR = datadir.data_dir()
 
 EXERCISE_FILE = "exercise.yaml"
 TEACHER_FILE = "teacher.yaml"
@@ -53,12 +50,22 @@ FILES_DIR = "files"
 # Teacher-only step keys: kept in teacher.yaml, never sent to students or the tutor.
 # expected: the answer in words; expected_output: what the step's commands print
 # (the teacher compares a student's pasted output with it); expect_output: the
-# checks a pasted output must pass (backend/pacing.py).
+# checks a pasted output must pass (backend/pacing.py); solution: the guided
+# solution, for the lecturer only (see SOLUTION_KEYS).
 TEACHER_STEP_KEYS = ("expected", "expected_output", "os_check", "evidence", "questions",
-                     "expect_output", "quiz")
+                     "expect_output", "quiz", "solution")
+# A step's guided solution (teacher.yaml), the lecturer's preparation for class:
+#   source: document | model   the lecturer's file had the solution, or the model wrote it
+#   checked: true | false      the output in `path` passes the step's expect_output checks
+#   path: [{do, code, why, output}]   what to do, in order (do is required)
+#   mistakes: [...]            common mistakes
+#   say_in_class: ...          what to ask or stress in class
+# Neither the students nor the tutor ever get it.
+SOLUTION_KEYS = ("source", "checked", "path", "mistakes", "say_in_class")
+SOLUTION_SOURCES = ("document", "model")
+SOLUTION_PATH_KEYS = ("do", "code", "why", "output")
 # About this many questions in the question bank cover most of what a class asks.
 BANK_TARGET = 50
-_ZIP_MAX = 50_000_000
 _IMPLICIT_VARIANT = {"id": "default", "params": {}, "test_inputs": []}
 
 
@@ -175,7 +182,7 @@ _BARE_IDENT = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*(?:_[A-Za-z0-9_]+|\.[A-Za-z_]
 def validate_package(path: Path) -> dict[str, Any]:
     """Everything worth knowing before an exercise reaches a class: errors (it
     won't load), warnings (it will, but something is likely wrong) and a summary."""
-    from backend import exercises  # the one exercise validator (circular at import time)
+    from backend import exercises, pacing  # the one exercise validator (circular at import time)
 
     path = Path(path).expanduser()
     errors: list[str] = []
@@ -216,6 +223,12 @@ def validate_package(path: Path) -> dict[str, Any]:
                 warnings.append(f"step {i}: a quiz question has no `answer:`; the grader will have no model answer")
             if isinstance(q, dict) and "always" in q and not isinstance(q["always"], bool):
                 errors.append(f"step {i}: a quiz question's `always:` must be true or false")
+        if st.get("solution") is not None:
+            problems = solution_problems(st["solution"])
+            errors.extend(f"step {i}: {p}" for p in problems)
+            if not problems and st["solution"].get("checked") is True and not pacing.solution_passes(st):
+                warnings.append(f"step {i}: the guided solution is marked checked, but its output no longer "
+                                "passes the step's expect_output checks")
         if textutil.has_hebrew(st.get("text", "")):
             bare = _bare_identifiers(st["text"])
             if bare:
@@ -267,8 +280,47 @@ def validate_package(path: Path) -> dict[str, Any]:
         "open_steps": ex.get("open_steps"),
         "checked_steps": sum(1 for s in steps if s.get("expect_output")),
         "quiz_questions": sum(len(s.get("quiz") or []) for s in steps),
+        "solutions": sum(1 for s in steps if isinstance(s.get("solution"), dict)),
+        "solutions_checked": sum(1 for s in steps if isinstance(s.get("solution"), dict)
+                                 and s["solution"].get("checked") is True),
     }
     return {"ok": not errors, "errors": errors, "warnings": warnings, "summary": summary}
+
+
+def solution_problems(sol: Any) -> list[str]:
+    """What is wrong with a step's guided solution (SOLUTION_KEYS), as
+    readable lines; empty when it is fine."""
+    if not isinstance(sol, dict):
+        return ["the guided solution (`solution:`) must be a mapping"]
+    out = []
+    unknown = set(sol) - set(SOLUTION_KEYS)
+    if unknown:
+        out.append(f"the guided solution has unknown key(s) {', '.join(sorted(map(str, unknown)))} "
+                   f"(use {', '.join(SOLUTION_KEYS)})")
+    if sol.get("source") not in SOLUTION_SOURCES:
+        out.append("the guided solution's `source:` must be document or model")
+    if "checked" in sol and not isinstance(sol["checked"], bool):
+        out.append("the guided solution's `checked:` must be true or false")
+    path = sol.get("path")
+    if not isinstance(path, list) or not path:
+        out.append("the guided solution needs `path:`, a list of actions (each with `do:`)")
+    else:
+        for n, item in enumerate(path, 1):
+            if not isinstance(item, dict) or not str(item.get("do") or "").strip():
+                out.append(f"action {n} of the guided solution needs `do:` (what to do)")
+                continue
+            extra = set(item) - set(SOLUTION_PATH_KEYS)
+            if extra:
+                out.append(f"action {n} of the guided solution has unknown key(s) "
+                           f"{', '.join(sorted(map(str, extra)))} (use {', '.join(SOLUTION_PATH_KEYS)})")
+            if any(item.get(k) is not None and not isinstance(item.get(k), str) for k in SOLUTION_PATH_KEYS):
+                out.append(f"action {n} of the guided solution: do, code, why and output are text")
+    mistakes = sol.get("mistakes")
+    if mistakes is not None and (not isinstance(mistakes, list) or not all(isinstance(m, str) for m in mistakes)):
+        out.append("the guided solution's `mistakes:` must be a list of sentences")
+    if sol.get("say_in_class") is not None and not isinstance(sol["say_in_class"], str):
+        out.append("the guided solution's `say_in_class:` is text")
+    return out
 
 
 def _bare_identifiers(text: str) -> set[str]:
@@ -326,28 +378,6 @@ def install_folder(src: Path, replace: bool = True) -> dict[str, Any]:
     return result
 
 
-def install_zip(data: bytes, replace: bool = True) -> dict[str, Any]:
-    """A zipped package folder (exercise.yaml at the top or inside one folder)."""
-    if len(data) > _ZIP_MAX:
-        return {"ok": False, "errors": ["the zip is larger than 50 MB"], "warnings": [], "summary": {}}
-    with tempfile.TemporaryDirectory() as tmp:
-        try:
-            with zipfile.ZipFile(io.BytesIO(data)) as z:
-                for name in z.namelist():
-                    if name.startswith("/") or ".." in Path(name).parts:
-                        return {"ok": False, "errors": [f"unsafe path in the zip: {name}"],
-                                "warnings": [], "summary": {}}
-                z.extractall(tmp)
-        except zipfile.BadZipFile:
-            return {"ok": False, "errors": ["not a zip file"], "warnings": [], "summary": {}}
-        root = Path(tmp)
-        found = [p.parent for p in root.rglob(EXERCISE_FILE) if "__MACOSX" not in p.parts]
-        if len(found) != 1:
-            return {"ok": False, "errors": [f"the zip must hold exactly one {EXERCISE_FILE} (found {len(found)})"],
-                    "warnings": [], "summary": {}}
-        return install_folder(found[0], replace)
-
-
 # --- downloads ---------------------------------------------------------------------
 
 _ZIP_CACHE: dict[str, tuple[float, bytes]] = {}
@@ -372,29 +402,6 @@ def download_zip(ex: dict[str, Any]) -> Optional[bytes]:
     data = buf.getvalue()
     _ZIP_CACHE[str(files)] = (stamp, data)
     return data
-
-
-def export_zip(ex: dict[str, Any]) -> bytes:
-    """Any exercise as a package zip: a package's folder as it is (without
-    solution/), or a bundled/dashboard exercise split into exercise.yaml and
-    teacher.yaml."""
-    buf = io.BytesIO()
-    eid = ex["exercise_id"]
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        folder = Path(ex["package_dir"]) if ex.get("package_dir") else None
-        if folder is not None and folder.is_dir():
-            for p in sorted(folder.rglob("*")):
-                rel = p.relative_to(folder)
-                if p.is_file() and rel.parts[0] != "solution" and p.name != ".DS_Store":
-                    z.write(p, f"{eid}/{rel.as_posix()}")
-        else:
-            student, teacher = split_teacher_fields(ex)
-            z.writestr(f"{eid}/{EXERCISE_FILE}", yaml.safe_dump(student, allow_unicode=True, sort_keys=False,
-                                                                width=100))
-            if teacher:
-                z.writestr(f"{eid}/{TEACHER_FILE}", yaml.safe_dump(teacher, allow_unicode=True, sort_keys=False,
-                                                                   width=100))
-    return buf.getvalue()
 
 
 # --- dashboard edits ---------------------------------------------------------------
@@ -452,10 +459,21 @@ def write_back(current: dict[str, Any], payload: dict[str, Any]) -> None:
     if steps is not None:
         old = doc.get("steps") or []
         new_steps = []
-        t_old = teacher.get("steps") if isinstance(teacher.get("steps"), list) else []
+        # teacher.yaml's steps as a list in step order (it may be a mapping by step number).
+        t_old = _teacher_list(teacher.get("steps"), len(old))
         t_new = []
+        used: set[int] = set()
         for i, st in enumerate(steps):
-            item = old[i] if i < len(old) else {}
+            # The step this one was in the files (the editor moves, adds and
+            # removes steps): its other keys, and every teacher-only key the
+            # editor doesn't show (quiz, evidence, the guided solution), move with it.
+            src = _source_index(st, i, len(old))
+            item = old[src] if src is not None else {}
+            t_item = t_old[src] if src is not None and src < len(t_old) and t_old[src] else {}
+            if src is not None and src in used:  # the same step twice: the second is a copy
+                item, t_item = copy.deepcopy(item), copy.deepcopy(t_item)
+            if src is not None:
+                used.add(src)
             for k in _STEP_KEYS:
                 if st.get(k) not in (None, ""):
                     item[k] = _scalar(st[k])
@@ -464,7 +482,6 @@ def write_back(current: dict[str, Any], payload: dict[str, Any]) -> None:
             for k in TEACHER_STEP_KEYS:
                 item.pop(k, None)  # teacher-only: never in exercise.yaml
             new_steps.append(item)
-            t_item = t_old[i] if i < len(t_old) and t_old[i] else {}
             if "expected" in st:
                 t_item["expected"] = _scalar(st.get("expected") or "")
             for k in ("questions", "evidence", "os_check"):
@@ -482,6 +499,10 @@ def write_back(current: dict[str, Any], payload: dict[str, Any]) -> None:
                     t_item["expect_output"] = rules
                 else:
                     t_item.pop("expect_output", None)
+            # The guided solution only when the payload carries one (a duplicate);
+            # otherwise the one in the files stays as it is.
+            if st.get("solution") is not None:
+                t_item["solution"] = _block_text(st["solution"])
             t_new.append(t_item)
         doc["steps"] = new_steps
         teacher["steps"] = t_new
@@ -496,6 +517,34 @@ def write_back(current: dict[str, Any], payload: dict[str, Any]) -> None:
     if teacher:
         with t_path.open("w", encoding="utf-8") as f:
             rt.dump(teacher, f)
+
+
+def _source_index(step: dict[str, Any], i: int, count: int) -> Optional[int]:
+    """The index (0-based) in the files of the step the editor sent at
+    position i: its `from_step` (1-based; 0 = a new step), or, from an editor
+    that doesn't send it, the step at the same position."""
+    n = step.get("from_step")
+    if n is None:
+        return i if i < count else None
+    return n - 1 if isinstance(n, int) and 1 <= n <= count else None
+
+
+def _teacher_list(raw: Any, count: int) -> list:
+    """teacher.yaml `steps` as a list in step order."""
+    if isinstance(raw, list):
+        return raw
+    if isinstance(raw, dict):
+        return [raw.get(n, raw.get(str(n))) for n in range(1, count + 1)]
+    return []
+
+
+def _block_text(value: Any) -> Any:
+    """A nested value with its multi-line strings as YAML blocks (|)."""
+    if isinstance(value, dict):
+        return {k: _block_text(v) for k, v in value.items() if v is not None}
+    if isinstance(value, list):
+        return [_block_text(v) for v in value]
+    return _scalar(value)
 
 
 # faq.yaml keys, in the order the skill writes them.
