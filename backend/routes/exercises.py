@@ -1,10 +1,7 @@
-import base64
-import binascii
 from pathlib import Path
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend import db, deps, exercises, open_questions, packages, pacing, steps, terminal, transcript
@@ -205,23 +202,11 @@ def exercises_status(teacher: dict = Depends(deps.require_teacher)):
             "load_errors": exercises.load_errors()}
 
 
-class ZipRequest(BaseModel):
-    zip_base64: str
-    # Replace an installed exercise with the same id (the old one is kept in .previous/).
-    replace: bool = True
-
-
 class FolderRequest(BaseModel):
     # A package folder on this computer (the server runs on the lecturer's machine).
     path: str
+    # Replace an installed exercise with the same id (the old one is kept in .previous/).
     replace: bool = True
-
-
-def _zip_bytes(b64: str) -> bytes:
-    try:
-        return base64.b64decode(b64, validate=True)
-    except (binascii.Error, ValueError):
-        raise HTTPException(400, "The upload couldn't be read (expected a base64 zip).")
 
 
 def _installed(result: dict[str, Any]) -> dict[str, Any]:
@@ -235,15 +220,10 @@ def _installed(result: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-@router.post("/exercises/import")
-def import_package(req: ZipRequest, teacher: dict = Depends(deps.require_teacher)):
-    """The dashboard's "Upload exercise": a zipped package folder."""
-    return _installed(packages.install_zip(_zip_bytes(req.zip_base64), req.replace))
-
-
 @router.post("/exercises/install")
 def install_package(req: FolderRequest, teacher: dict = Depends(deps.require_teacher)):
-    """Install a package folder from this computer (the MCP tool push_exercise)."""
+    """Install a package folder from this computer (the MCP tool push_exercise).
+    New labs come from the dashboard's wizard (routes/wizard.py)."""
     folder = Path(req.path).expanduser()
     if not (folder / packages.EXERCISE_FILE).is_file():
         raise HTTPException(404, f"No {packages.EXERCISE_FILE} in {folder}")
@@ -265,17 +245,6 @@ def reload_exercises(teacher: dict = Depends(deps.require_teacher)):
     exercises.reload_all()
     return {"exercises": _summaries(),
             "load_errors": exercises.load_errors()}
-
-
-@router.get("/exercises/{exercise_id}/export")
-def export_package(exercise_id: str, teacher: dict = Depends(deps.require_teacher)):
-    """Any exercise as a package zip (exercise.yaml + teacher.yaml + files/)."""
-    try:
-        ex = exercises.get(exercise_id)
-    except KeyError:
-        raise HTTPException(404, f"Unknown exercise '{exercise_id}'")
-    return Response(packages.export_zip(ex), media_type="application/zip",
-                    headers={"Content-Disposition": f'attachment; filename="{exercise_id}.zip"'})
 
 
 @router.get("/exercises/{exercise_id}")

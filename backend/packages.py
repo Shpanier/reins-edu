@@ -73,7 +73,6 @@ SOLUTION_SOURCES = ("document", "model")
 SOLUTION_PATH_KEYS = ("do", "code", "why", "output")
 # About this many questions in the question bank cover most of what a class asks.
 BANK_TARGET = 50
-_ZIP_MAX = 50_000_000
 _IMPLICIT_VARIANT = {"id": "default", "params": {}, "test_inputs": []}
 
 
@@ -386,28 +385,6 @@ def install_folder(src: Path, replace: bool = True) -> dict[str, Any]:
     return result
 
 
-def install_zip(data: bytes, replace: bool = True) -> dict[str, Any]:
-    """A zipped package folder (exercise.yaml at the top or inside one folder)."""
-    if len(data) > _ZIP_MAX:
-        return {"ok": False, "errors": ["the zip is larger than 50 MB"], "warnings": [], "summary": {}}
-    with tempfile.TemporaryDirectory() as tmp:
-        try:
-            with zipfile.ZipFile(io.BytesIO(data)) as z:
-                for name in z.namelist():
-                    if name.startswith("/") or ".." in Path(name).parts:
-                        return {"ok": False, "errors": [f"unsafe path in the zip: {name}"],
-                                "warnings": [], "summary": {}}
-                z.extractall(tmp)
-        except zipfile.BadZipFile:
-            return {"ok": False, "errors": ["not a zip file"], "warnings": [], "summary": {}}
-        root = Path(tmp)
-        found = [p.parent for p in root.rglob(EXERCISE_FILE) if "__MACOSX" not in p.parts]
-        if len(found) != 1:
-            return {"ok": False, "errors": [f"the zip must hold exactly one {EXERCISE_FILE} (found {len(found)})"],
-                    "warnings": [], "summary": {}}
-        return install_folder(found[0], replace)
-
-
 # --- downloads ---------------------------------------------------------------------
 
 _ZIP_CACHE: dict[str, tuple[float, bytes]] = {}
@@ -432,29 +409,6 @@ def download_zip(ex: dict[str, Any]) -> Optional[bytes]:
     data = buf.getvalue()
     _ZIP_CACHE[str(files)] = (stamp, data)
     return data
-
-
-def export_zip(ex: dict[str, Any]) -> bytes:
-    """Any exercise as a package zip: a package's folder as it is (without
-    solution/), or a bundled/dashboard exercise split into exercise.yaml and
-    teacher.yaml."""
-    buf = io.BytesIO()
-    eid = ex["exercise_id"]
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        folder = Path(ex["package_dir"]) if ex.get("package_dir") else None
-        if folder is not None and folder.is_dir():
-            for p in sorted(folder.rglob("*")):
-                rel = p.relative_to(folder)
-                if p.is_file() and rel.parts[0] != "solution" and p.name != ".DS_Store":
-                    z.write(p, f"{eid}/{rel.as_posix()}")
-        else:
-            student, teacher = split_teacher_fields(ex)
-            z.writestr(f"{eid}/{EXERCISE_FILE}", yaml.safe_dump(student, allow_unicode=True, sort_keys=False,
-                                                                width=100))
-            if teacher:
-                z.writestr(f"{eid}/{TEACHER_FILE}", yaml.safe_dump(teacher, allow_unicode=True, sort_keys=False,
-                                                                   width=100))
-    return buf.getvalue()
 
 
 # --- dashboard edits ---------------------------------------------------------------

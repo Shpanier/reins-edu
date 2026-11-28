@@ -360,7 +360,7 @@ def test_package_with_output_checks_and_quiz(tmp_path):
     assert not any("sed" in w for w in result["warnings"] + result["errors"])
     ex = packages.load_package(folder)
     assert ex["steps"][0]["expect_output"][0] == r"^ok$"
-    # Teacher-only keys never reach exercise.yaml on export.
+    # Teacher-only keys never reach exercise.yaml when a package is written (the wizard).
     student, teacher_part = packages.split_teacher_fields(ex)
     assert "quiz" not in student["steps"][0] and "quiz" in teacher_part["steps"][0]
 

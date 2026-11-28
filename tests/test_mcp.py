@@ -105,6 +105,22 @@ def test_same_second_does_not_clash(tools):
     assert len(kept) == 2
 
 
+def test_export_copies_the_package_folder(tools):
+    """export_exercise copies the installed folder (the dashboard's zip export is
+    gone), without the lecturer's solution/ folder."""
+    installed = packages.exercises_dir() / "pkg-demo"
+    (installed / "solution").mkdir(exist_ok=True)
+    (installed / "solution" / "answer.py").write_text("print(3)\n", encoding="utf-8")
+    try:
+        copy = Path(tools.export_exercise("pkg-demo")["folder"])
+        assert (copy / "exercise.yaml").is_file() and (copy / "files" / "data.csv").is_file()
+        assert not (copy / "solution").exists()
+    finally:
+        shutil.rmtree(installed / "solution")
+    with pytest.raises(RuntimeError, match="isn't an installed package"):
+        tools.export_exercise("ex3-mcalc")
+
+
 def test_session_report_is_saved(tools):
     rep = tools.session_report(exercise_id="ex3-mcalc")
     if rep.get("found"):

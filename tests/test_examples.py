@@ -1,5 +1,5 @@
-"""The sample package in examples/ stays a valid exercise, so a new lecturer's
-first upload works."""
+"""The sample package in examples/ stays a valid exercise, a model of what the
+dashboard's wizard writes."""
 from pathlib import Path
 
 from backend import packages
@@ -15,15 +15,12 @@ def test_the_sample_lab_is_a_valid_package():
     assert s["steps"] == 3 and s["quiz_questions"] == 2 and s["checked_steps"] == 3
 
 
-def test_the_sample_zip_installs(tmp_path):
-    import io
-    import zipfile
+def test_the_sample_installs_from_its_folder(tmp_path, monkeypatch):
+    import shutil
 
-    buf = io.BytesIO()
-    folder = EXAMPLES / "first-lab"
-    with zipfile.ZipFile(buf, "w") as z:
-        for p in folder.rglob("*"):
-            if p.is_file():
-                z.write(p, Path("first-lab") / p.relative_to(folder))
-    r = packages.install_zip(buf.getvalue(), replace=True)
+    data = tmp_path / "data"
+    monkeypatch.setattr(packages, "DATA_DIR", data)
+    shutil.copytree(EXAMPLES / "first-lab", tmp_path / "first-lab")
+    r = packages.install_folder(tmp_path / "first-lab")
     assert r["ok"], r["errors"]
+    assert (data / "exercises" / "first-lab" / "teacher.yaml").is_file()
