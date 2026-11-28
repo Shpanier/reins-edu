@@ -152,7 +152,11 @@ def test_a_download_that_doesnt_match_its_fingerprint_is_thrown_away(tmp_path, m
     assert e.value.reason == "fingerprint" and not dest.exists()
 
 
-def _ready_to_update(fresh, monkeypatch, payload: bytes, version="9.9.9"):
+def _ready_to_update(fresh, monkeypatch, payload: bytes, version="9.9.9", quiet_class=True):
+    """Everything "Update now" needs, faked; quiet_class: other tests' students
+    wrote recently in the shared test database, so by default nobody did."""
+    if quiet_class:
+        monkeypatch.setattr(updates, "class_active", lambda minutes=10: 0)
     sha = hashlib.sha256(payload).hexdigest()
     monkeypatch.setattr(updates.httpx, "get", lambda *a, **k: _Resp(_info(version=version, sha=sha)))
     monkeypatch.setattr(updates.httpx, "stream", lambda *a, **k: _Stream(payload))
@@ -185,7 +189,7 @@ def test_a_release_that_isnt_the_version_it_claims_is_refused(fresh, monkeypatch
 
 def test_no_update_during_a_class_unless_the_lecturer_insists(fresh, monkeypatch):
     payload = _tarball({"reins-edu/VERSION": "9.9.9\n", "reins-edu/backend/cli.py": "new"})
-    _ready_to_update(fresh, monkeypatch, payload)
+    _ready_to_update(fresh, monkeypatch, payload, quiet_class=False)
     db.init_schema()
     sid = f"upd-{time.time()}"
     with db.conn() as c:
