@@ -43,8 +43,9 @@ This puts REINS Edu in a `REINS-Edu` folder in your home folder and starts it.
 The first start downloads about 350 MB and takes a few minutes; later starts
 take seconds. The dashboard opens in your browser.
 
-> Prefer to download it yourself? Download the ZIP from GitHub (*Code → Download
-> ZIP*), unzip it anywhere, and start it as below.
+> To download it yourself instead, take `reins-edu.zip` (or `reins-edu.tar.gz`)
+> from the [latest release](https://github.com/Shpanier/reins-edu/releases/latest),
+> unzip it anywhere, and start it as below.
 
 ## Start
 

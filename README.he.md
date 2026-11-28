@@ -50,8 +50,9 @@ irm https://raw.githubusercontent.com/Shpanier/reins-edu/main/install.ps1 | iex
 REINS Edu מותקן בתיקייה `REINS-Edu` בתיקיית הבית ומופעל. בפעם הראשונה יורדים
 כ־350 MB וזה לוקח כמה דקות; אחר כך ההפעלה לוקחת שניות. לוח הבקרה נפתח בדפדפן.
 
-> מעדיפים להוריד בעצמכם? הורידו את ה־ZIP מ־GitHub ‏(*Code ← Download ZIP*),
-> פתחו אותו בכל מקום, והפעילו כמו בהמשך.
+> אפשר גם להוריד בעצמכם את ‏`reins-edu.zip` (או ‏`reins-edu.tar.gz`)
+> מ[הגרסה האחרונה](https://github.com/Shpanier/reins-edu/releases/latest), לפתוח אותו
+> בכל מקום ולהפעיל כמו בהמשך.
 
 ## הפעלה
 

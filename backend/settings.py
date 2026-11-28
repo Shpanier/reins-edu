@@ -161,7 +161,7 @@ async def test_key(provider_id: str, key: str) -> dict[str, Any]:
     model_ok = (not names) or any(n == wanted or n.startswith(wanted + "-") for n in names)
     return {"ok": True, "model": wanted, "model_ok": model_ok,
             "message": "The key works." if model_ok else
-            f"The key works, but the model '{wanted}' isn't offered to it. Change the model in .env."}
+            f"The key works, but the model '{wanted}' isn't offered to it. Change the model in data/settings.env."}
 
 
 async def fetch_models(provider_id: str, key: str, timeout: float = 15) -> tuple[int, list[dict[str, Any]]]:
