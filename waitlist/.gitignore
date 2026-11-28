@@ -1,0 +1,7 @@
+node_modules/
+.wrangler/
+# Local secrets for `wrangler dev` (WAITLIST_PASSWORD). Never commit.
+.dev.vars
+.dev.vars.*
+.env
+.env.*

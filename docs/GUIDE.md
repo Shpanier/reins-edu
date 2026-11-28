@@ -9,6 +9,7 @@ and start, see the [README](../README.md); to write exercises, see
 - [Courses, students and meetings](#courses-students-and-meetings)
 - [Class-paced labs](#class-paced-labs)
 - [Sharing with students](#sharing-with-students)
+- [On a department or college server](#on-a-department-or-college-server)
 - [Privacy](#privacy)
 
 ## Why REINS Edu
@@ -472,6 +473,98 @@ they were (their conversation is replayed).
 
 Nothing in a browser can stop a student from opening another AI site: "only
 this chat" is a class rule.
+
+## On a department or college server
+
+When no computer of yours can stay on during class, REINS Edu can run on a
+Linux server of the department or the college instead. The same install line
+works there, and students reach it at the college's address. You need an
+ordinary account on the server with SSH access; the install itself needs no
+root.
+
+**1. Install.** In an SSH session on the server:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Shpanier/reins-edu/main/install.sh | bash -s -- --no-browser
+```
+
+It installs into `~/REINS-Edu`, just as on a laptop (`REINS_DIR=...` before
+`bash` for another folder), and starts REINS Edu on `127.0.0.1:8010`, which
+only the server itself can reach. `--no-browser` skips opening a browser,
+since a server has none. `curl http://127.0.0.1:8010/healthz` answers once it
+is up.
+
+**2. Open the dashboard through SSH.** The first lecturer account can only be
+created on the computer REINS Edu runs on, and with `TEACHER_LOCAL_ONLY=true`
+(the default) the dashboard works only there too. An SSH tunnel makes your
+own browser count as that computer. On your laptop:
+
+```bash
+ssh -N -L 8010:127.0.0.1:8010 you@server.example.ac.il
+```
+
+Keep it open and browse to `http://localhost:8010`. Create your account and
+enter the API key as on a laptop. (If REINS Edu also runs on your laptop, use
+`-L 8011:127.0.0.1:8010` and `http://localhost:8011`.) Leave
+`TEACHER_LOCAL_ONLY=true`: the dashboard then never faces the network, and you
+reach it through the tunnel whenever you teach.
+
+**3. Let the students in.** Pick one of these.
+
+- **The college's own HTTPS address** (recommended). Ask the IT team to point
+  an address such as `https://reins.cs.example.ac.il` at port 8010 of the
+  server, through their reverse proxy (nginx, Apache, a load balancer). The
+  proxy must pass WebSocket connections, which the chat uses, and must add the
+  `X-Forwarded-For` header: REINS Edu tells your own requests from the
+  students' by that header, and a proxy on the same server that leaves it out
+  would make every student look like the server itself. If the proxy runs on
+  another machine, start REINS Edu with `--host 0.0.0.0` and let the firewall
+  open port 8010 to the proxy only. Then set in `.env`
+  `STUDENT_URL=https://reins.cs.example.ac.il/chat/`, so *Share with students*
+  shows it (and `REINS_PUBLIC_URL=https://reins.cs.example.ac.il` if you turn
+  on Google sign-in).
+- **The campus network only.** Start with `--lan`, and students on the
+  college network open `http://<the server's address>:8010/chat/`. *Share with
+  students* shows it under "Same Wi-Fi". This is plain HTTP, so keep it to
+  the internal network.
+- **No college address at all.** The quick public link works on a server too:
+  in the dashboard, through the tunnel, *Share with students → Create a public
+  link*. It downloads `cloudflared` for Linux the first time.
+
+**4. Keep it running.** On a server, REINS Edu should start by itself after a
+reboot. With root (or through the IT team), a systemd service does it. A
+sketch, with your user name and folder:
+
+```ini
+# /etc/systemd/system/reins-edu.service
+[Unit]
+Description=REINS Edu
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=you
+WorkingDirectory=/home/you/REINS-Edu
+ExecStart=/home/you/REINS-Edu/start.sh --no-browser
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Stop the copy started in step 1 (Ctrl+C), then run
+`sudo systemctl daemon-reload && sudo systemctl enable --now reins-edu`. Add
+`--lan` or `--host 0.0.0.0` to `ExecStart` if step 3 needs it. Without root,
+run `~/REINS-Edu/start.sh --no-browser` inside `tmux` or `screen`, so it keeps
+running after you log out; it won't come back by itself after a reboot.
+
+**Updating and backups** work as on a laptop. Run the install line again
+(it keeps `.env`, `reins.db` and `data/`), then restart the service
+(`sudo systemctl restart reins-edu`). Back up the same three things.
+
+Everything in [Privacy](#privacy) holds on a server too, with "your computer"
+meaning the server: tell the IT team that the database there holds the
+students' conversations.
 
 ## Signing in without a password
 

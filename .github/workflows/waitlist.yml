@@ -1,0 +1,43 @@
+# The waiting-list Worker (waitlist/): its smoke test against `wrangler dev --local`.
+# No Cloudflare account or secret is involved; the admin password is made up for the run.
+name: Waiting list
+
+on:
+  push:
+    paths: ["waitlist/**", ".github/workflows/waitlist.yml"]
+  pull_request:
+    paths: ["waitlist/**", ".github/workflows/waitlist.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: waitlist
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - name: A local admin password and the local database
+        run: |
+          umask 077
+          printf 'WAITLIST_PASSWORD="%s"\n' "$(openssl rand -hex 16)" > .dev.vars
+          npx wrangler d1 migrations apply reins-waitlist --local
+      - name: Smoke test
+        run: |
+          npx wrangler dev --local --port 8797 --ip 127.0.0.1 > dev.log 2>&1 &
+          for i in $(seq 1 90); do
+            curl -s -o /dev/null http://127.0.0.1:8797/ && break
+            sleep 1
+          done
+          npm test || { cat dev.log; exit 1; }

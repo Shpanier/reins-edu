@@ -38,6 +38,8 @@
   --attention: #f2b705;
   --code-bg: #1d2227;
   --code-text: #eef0f2;
+  --danger: #b42318;
+  --ok: #0b6a88;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -54,6 +56,8 @@
     --bar: #0e1114;
     --bar-2: #1d2227;
     --code-bg: #0e1114;
+    --danger: #ff8a80;
+    --ok: #8ccde0;
   }
 }
 
@@ -148,12 +152,60 @@ h2 + .grid { margin-block-start: 26px; }
 .plain { max-width: 70ch; }
 .plain li { margin-block-end: 6px; }
 .links { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 24px; }
+.sub:last-child { margin-block-end: 0; }
+/* A Hebrew prefix on an English word (ב-Word) stays on one line. */
+.nobr { white-space: nowrap; }
+
+/* Install with Claude Code: a few lines of text, then the prompt with its copy button. */
+.kit { margin-block: 30px 0; }
+.kit > p { margin: 0 0 12px; max-width: 70ch; }
+.prompt { position: relative; background: var(--code-bg); border-radius: 6px; direction: ltr; }
+.prompt pre { margin: 0; padding: 14px 16px; padding-inline-end: 96px; color: var(--code-text); text-align: left;
+              font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+              white-space: pre-wrap; overflow-wrap: anywhere; }
+.cmd .prompt button { position: absolute; inset-block-start: 8px; inset-inline-end: 8px; padding: 4px 12px;
+                      border: 1px solid #3a424a; border-radius: 6px; }
+
+/* --- other ways and the waiting list --- */
+.grid.two { grid-template-columns: repeat(2, 1fr); }
+.card .more { margin-block-start: 10px; font-weight: 700; }
+.wl { margin-block-start: 30px; max-width: 760px; background: var(--surface); border: 1px solid var(--line);
+      border-radius: 8px; padding: 24px; }
+.wl h3 { margin: 0 0 8px; font-size: 21px; line-height: 1.3; }
+.wl > p { margin: 0 0 12px; }
+.wl .privacy { color: var(--muted); font-size: 15px; }
+.wl form { margin-block-start: 18px; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+.field { margin: 0 0 16px; min-width: 0; }
+.wl label { display: block; margin-block-end: 4px; font-weight: 600; }
+.wl .opt { color: var(--muted); font-weight: 400; }
+.wl input[type=text], .wl input[type=email], .wl input[type=number] {
+  width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--text); font: inherit; font-size: 17px; }
+.wl input:focus-visible, .wl button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.wl input[aria-invalid=true], .wl fieldset[aria-invalid=true] input { border-color: var(--danger); }
+.wl fieldset { border: 0; padding: 0; min-width: 0; }
+.wl legend { padding: 0; margin-block-end: 6px; font-weight: 600; }
+.wl label.choice, .wl label.check { display: flex; align-items: flex-start; gap: 10px; font-weight: 400; margin-block-end: 6px; }
+.wl label.choice input, .wl label.check input { flex: none; width: 18px; height: 18px; margin: 4px 0 0; accent-color: var(--brand); }
+.wl .err { margin: 4px 0 0; color: var(--danger); font-size: 15px; font-weight: 600; }
+.wl .hp { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wl button[type=submit] { font: inherit; font-weight: 700; cursor: pointer; }
+.wl button[disabled] { opacity: .6; cursor: default; }
+.wl-status { margin: 14px 0 0; font-weight: 600; }
+.wl-status:empty { display: none; }
+.wl-status.good { color: var(--ok); }
+.wl-status.bad { color: var(--danger); }
+.wl-status:focus { outline: none; }
 
 footer { border-block-start: 1px solid var(--line); padding-block: 30px 44px; color: var(--muted); font-size: 15px; }
 footer p { margin: 0 0 6px; }
 
 @media (max-width: 860px) {
-  .grid { grid-template-columns: 1fr; }
+  .grid, .grid.two, .fields { grid-template-columns: 1fr; }
+  .wl { padding: 18px; }
+  /* On a narrow screen the copy button sits above the prompt, so the text gets the full width. */
+  .prompt pre { padding: 46px 14px 14px; }
   .hero { padding-block-start: 44px; }
   section { padding-block: 44px; }
   .top .wrap { flex-wrap: wrap; padding-block: 10px; gap: 8px 20px; }
