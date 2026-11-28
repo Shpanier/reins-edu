@@ -74,6 +74,8 @@ npx wrangler login
 
 # 2. Create the database, then paste the database_id it prints into
 #    wrangler.jsonc, in place of REPLACE-ME-WITH-THE-ID-FROM-wrangler-d1-create.
+#    If it offers to add the database to the config file, answer no: the
+#    binding (DB) is already there and only needs the id.
 npx wrangler d1 create reins-waitlist
 
 # 3. Create the table in the real database.
@@ -121,7 +123,8 @@ Put in your real `workers.dev` address (keep `/api/waitlist` at the end).
 When someone asks to be removed, open `/admin` and click **Delete** on their
 row. The button only works from the admin page itself (the Worker checks that
 the request comes from its own origin), so another site can't delete rows
-through your signed-in browser. From the terminal:
+through your signed-in browser. The admin pages allow 20 requests a minute,
+so after many deletions in a row, wait a minute. From the terminal:
 
 ```bash
 npx wrangler d1 execute reins-waitlist --remote --command "DELETE FROM signups WHERE email = 'name@example.com'"
