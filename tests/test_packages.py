@@ -1,6 +1,6 @@
 """Exercise packages in the private data folder (backend/packages.py): loading,
-what students see, downloads, validation, installing (folder and zip), dashboard
-edits written back into the files, export, and the question bank."""
+what students see, downloads, validation, installing a folder, dashboard edits
+written back into the files, and the question bank."""
 import base64
 import io
 import os
@@ -109,7 +109,7 @@ def test_validate(client):
     assert not bad["ok"] and "step 3 doesn't exist" in bad["errors"][0]
 
 
-def test_install_folder_and_zip(client):
+def test_install_folder(client):
     th = _th(client)
     src = _folder("pkg-two")
     r = client.post("/api/exercises/install", json={"path": str(src)}, headers=th)
@@ -120,20 +120,26 @@ def test_install_folder_and_zip(client):
     assert client.post("/api/exercises/install", json={"path": str(src)}, headers=th).json()["ok"]
     assert any(p.name.startswith("pkg-two-") for p in (packages.exercises_dir() / ".previous").iterdir())
 
-    zsrc = _folder("pkg-three")
+
+def test_the_dashboard_zip_upload_and_export_are_gone(client):
+    """New labs come from the wizard; the dashboard no longer takes or gives a
+    package zip. The zip of files/ that students download stays."""
+    th = _th(client)
     buf = io.BytesIO()
+    zsrc = _folder("pkg-three")
     with zipfile.ZipFile(buf, "w") as z:
         for p in zsrc.rglob("*"):
             if p.is_file():
                 z.write(p, f"pkg-three/{p.relative_to(zsrc).as_posix()}")
     r = client.post("/api/exercises/import", json={"zip_base64": base64.b64encode(buf.getvalue()).decode()},
                     headers=th)
-    assert r.json()["ok"], r.text
-    assert "pkg-three" in {e["exercise_id"] for e in client.get("/api/exercises", headers=th).json()}
-
-    r = client.post("/api/exercises/import", json={"zip_base64": base64.b64encode(b"not a zip").decode()},
-                    headers=th)
-    assert not r.json()["ok"]
+    # No such route: /exercises/{id} answers GET and PUT only, so a POST there is 405.
+    assert r.status_code in (404, 405)
+    assert "pkg-three" not in {e["exercise_id"] for e in client.get("/api/exercises", headers=th).json()}
+    assert client.get(f"/api/exercises/{PKG}/export", headers=th).status_code == 404
+    assert client.get("/api/exercises/ex3-mcalc/export", headers=th).status_code == 404
+    assert not hasattr(packages, "install_zip") and not hasattr(packages, "export_zip")
+    assert client.get("/api/files/pkg-demo-files.zip").status_code == 200
 
 
 def test_dashboard_edit_is_written_back_to_the_files(client):
@@ -210,17 +216,6 @@ def test_editor_sets_chat_history_and_resume(client):
     assert client.put(f"/api/exercises/{PKG}", json={**payload, "resume_minutes": -1}, headers=th).status_code == 422
     payload.update(chat_history=True)
     assert client.put(f"/api/exercises/{PKG}", json=payload, headers=th).status_code == 200
-
-
-def test_export(client):
-    th = _th(client)
-    z = zipfile.ZipFile(io.BytesIO(client.get(f"/api/exercises/{PKG}/export", headers=th).content))
-    names = set(z.namelist())
-    assert f"{PKG}/exercise.yaml" in names and f"{PKG}/files/data.csv" in names
-    assert not any("/solution/" in n for n in names)
-    z = zipfile.ZipFile(io.BytesIO(client.get("/api/exercises/ex3-mcalc/export", headers=th).content))
-    body = yaml.safe_load(z.read("ex3-mcalc/exercise.yaml"))
-    assert body["exercise_id"] == "ex3-mcalc" and body["variants"]
 
 
 def test_bank_from_the_package(client):

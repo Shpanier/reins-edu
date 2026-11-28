@@ -71,6 +71,9 @@ backend/            FastAPI server
   routes/           the API (setup.py: first run, settings, sharing)
   agents/           drafted answers, suggested questions, grading (CrewAI)
   pacing.py, steps.py, transcript.py, my_work.py, review queue in routes/review.py
+  packages.py       lab folders: loading, checking, installing, the editor's write-back
+  wizard.py         the lab wizard: files or an idea -> a whole lab (routes/wizard.py)
+  doc_text.py       the text of Word and PowerPoint files (and PDFs) for the wizard
   web/              the built dashboard (generated)
 student_app/        the students' chat
 dashboard/          the lecturer's dashboard (source)
@@ -106,7 +109,8 @@ from before the rename shows its older name on its panels: set
 `reins_mcp/` is an MCP server that gives a coding agent (Claude Code or
 any MCP client) tools for your own running REINS Edu: create a package in
 `data/drafts/`, check it (`validate_exercise`), install it (`push_exercise`,
-optionally into a course or as a dated meeting), import students, and read an
+optionally into a course or as a dated meeting), copy an installed one into
+`data/drafts/` to change it (`export_exercise`), import students, and read an
 anonymized class report. It authenticates with a key the server keeps in its
 data folder, so it works only on the same computer.
 

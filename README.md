@@ -98,21 +98,33 @@ Want a link that never changes? See [Sharing with students](docs/GUIDE.md#sharin
 
 ## Add an exercise
 
-An exercise is a **package**: a folder with a few text files.
+*Exercises → New exercise* opens a wizard. Upload a Word, PDF or PowerPoint
+file (an earlier exercise, slides, a worksheet), or write the idea in a few
+lines, and choose the language, the type (in class or homework), the number of
+steps, comprehension questions and a guided solution. With your own Claude or
+Gemini API key, the model proposes the list of steps; you edit it, and then
+the whole lab is built, checked and installed. A build with Claude Opus 5.5
+costs roughly $1 to $4.
+
+Then offer it in a course (*Courses & students → the course → tick the
+exercise*): students see it only then. Every text, expected answer and output
+check can be changed in the exercise form. See
+[New labs: the wizard](docs/GUIDE.md#new-labs-the-wizard) in the lecturer's
+guide.
+
+A lab is a folder of text files:
 
 ```
 my-lab/
   exercise.yaml   what students and the tutor see: the brief, the steps
-  teacher.yaml    only for you: expected answers and output checks, quiz questions
+  teacher.yaml    only for you: expected answers and output checks, quiz questions, the guided solution
   faq.yaml        optional: common questions with ready answers
   files/          optional: what students download
+  source/         the files the lab was built from; never served
 ```
 
-Zip the folder and drop it on the **Exercises** tab. The upload is checked
-first and tells you what to fix. Then offer it in a course (*Courses &
-students*). To start, copy the sample lab in [`examples/first-lab`](examples/first-lab)
-and read [examples/README.md](examples/README.md). Simple exercises can also be
-written directly in the dashboard (*Exercises → New exercise*).
+[examples/README.md](examples/README.md) describes every file, with a small
+sample lab.
 
 ## Update, back up, move
 
@@ -141,7 +153,7 @@ written directly in the dashboard (*Exercises → New exercise*).
 - [Lecturer's guide](docs/GUIDE.md): review mode, class pacing, questions to
   students, the question bank, courses and meetings, signing in with an email
   code or Google, privacy.
-- [Writing exercises](examples/README.md): the package format.
+- [The files of a lab](examples/README.md): the package format.
 - [Development](docs/DEVELOPMENT.md): running from source, tests, the
   dashboard's design system, the MCP tools for writing exercises with a coding
   agent.

@@ -15,7 +15,7 @@ import type {
   NotificationConfig,
   NotificationFeed,
   NotificationKind,
-  PackageResult,
+  OutlineStep,
   PacingOverview,
   PacingQuizItem,
   Paste,
@@ -36,6 +36,11 @@ import type {
   TerminalFullOutput,
   TraceVerifyResult,
   UserAccount,
+  WizardJob,
+  WizardModels,
+  WizardOptions,
+  WizardProvider,
+  WizardStatus,
 } from "./types";
 import { ApiError } from "./lib/errors";
 import { connection } from "./lib/connection";
@@ -62,7 +67,8 @@ async function j<T>(path: string, init?: RequestInit): Promise<T> {
     r = await fetch(path, {
       ...init,
       headers: {
-        "Content-Type": "application/json",
+        // A form (file uploads) sets its own content type, with the boundary.
+        ...(init?.body instanceof FormData ? {} : { "Content-Type": "application/json" }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(init?.headers || {}),
       },
@@ -336,28 +342,29 @@ export const api = {
     }),
   disableActiveExercise: () =>
     j<{ exercise_id: null }>("/api/exercises/active", { method: "DELETE" }),
-  /** `replace: false` refuses an exercise whose id is already installed (ok: false, with
-   *  the reason in errors), so the dashboard can ask before overwriting. */
-  importExercise: (zipBase64: string, replace = true) =>
-    j<PackageResult>("/api/exercises/import", {
-      method: "POST",
-      body: JSON.stringify({ zip_base64: zipBase64, replace }),
-    }),
   reloadExercises: () =>
     j<{ exercises: ExerciseSummary[]; load_errors: { folder: string; error: string }[] }>(
       "/api/exercises/reload", { method: "POST" }),
   exercisesStatus: () =>
     j<{ data_dir: string; exercises_dir: string; load_errors: { folder: string; error: string }[] }>(
       "/api/exercises-status"),
-  // A zip: not JSON, so fetched directly (with the token).
-  exportExercise: async (id: string): Promise<Blob> => {
-    const token = auth.get();
-    const r = await fetch(`/api/exercises/${encodeURIComponent(id)}/export`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    });
-    if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-    return r.blob();
+  // The lab wizard (backend/routes/wizard.py).
+  wizard: () => j<WizardStatus>("/api/wizard"),
+  wizardModels: (provider: WizardProvider) =>
+    j<WizardModels>(`/api/wizard/models?provider=${encodeURIComponent(provider)}`),
+  /** The files and the idea go as a form (multipart); the model's outline comes later (wizardJob). */
+  wizardOutline: (files: File[], idea: string, options: WizardOptions) => {
+    const body = new FormData();
+    for (const f of files) body.append("files", f, f.name);
+    body.append("idea", idea);
+    body.append("options", JSON.stringify(options));
+    return j<WizardJob>("/api/wizard/outline", { method: "POST", body });
   },
+  wizardBuild: (jobId: string, steps: OutlineStep[], options?: WizardOptions) =>
+    j<WizardJob>("/api/wizard/build", { method: "POST", body: JSON.stringify({ job_id: jobId, steps, options }) }),
+  wizardJob: (jobId: string) => j<WizardJob>(`/api/wizard/jobs/${encodeURIComponent(jobId)}`),
+  wizardCancel: (jobId: string) =>
+    j<{ ok: boolean }>(`/api/wizard/jobs/${encodeURIComponent(jobId)}`, { method: "DELETE" }),
   students: () => j<Student[]>("/api/students"),
   /** The chat as the student saw it (backend/transcript.py); enabled=false when the exercise keeps none. */
   transcript: (sessionId: string) =>
@@ -579,9 +586,10 @@ export const api = {
   settings: () => j<Settings>("/api/settings"),
   testLlm: (provider: string, api_key?: string) =>
     j<KeyCheck>("/api/settings/llm/test", { method: "POST", body: JSON.stringify({ provider, api_key }) }),
-  saveLlm: (provider: string, api_key?: string) =>
+  /** useForChat=false (the lab wizard): only store the key; the class chat keeps its provider. */
+  saveLlm: (provider: string, api_key?: string, useForChat = true) =>
     j<{ llm: LlmStatus; check: KeyCheck }>("/api/settings/llm", {
-      method: "POST", body: JSON.stringify({ provider, api_key }),
+      method: "POST", body: JSON.stringify({ provider, api_key, use_for_chat: useForChat }),
     }),
   saveChatLanguage: (language: ChatLanguage) =>
     j<{ chat_language: ChatLanguage }>("/api/settings/chat-language", {

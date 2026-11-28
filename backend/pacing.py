@@ -169,6 +169,31 @@ def check_output(step: dict[str, Any], output: str) -> list[str]:
     return [r["hint"] for r in output_rules(step) if not re.search(r["match"], text, re.M)]
 
 
+def solution_output(solution: Optional[dict[str, Any]]) -> str:
+    """What the actions of a step's guided solution (teacher.yaml `solution`)
+    print, one after the other."""
+    path = (solution or {}).get("path") or []
+    return "\n".join(str(a.get("output") or "").rstrip("\n") for a in path
+                     if isinstance(a, dict) and str(a.get("output") or "").strip())
+
+
+def solution_passes(step: dict[str, Any]) -> bool:
+    """Does the guided solution's output pass the step's expect_output checks?
+    The output written in the solution is checked; nothing is run. False for
+    a step without checks or a solution without output: nothing was checked."""
+    try:
+        rules = output_rules(step)
+    except (KeyError, TypeError, AttributeError):
+        return False
+    printed = solution_output(step.get("solution"))
+    if not rules or not printed:
+        return False
+    try:
+        return not check_output(step, printed)
+    except re.error:
+        return False
+
+
 # --- a chat message while a step is open -------------------------------------------------
 # Students often type or paste into the chat instead of clicking "Done": the
 # message may be the step's answer or a question. exercise.yaml `output_in_chat`

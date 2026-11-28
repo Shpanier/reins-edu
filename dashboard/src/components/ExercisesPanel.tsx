@@ -1,44 +1,25 @@
-import { useEffect, useRef, useState, type DragEvent } from "react";
-import { CloudUpload, CopyPlus, Download, FilterX, PackageOpen, Pencil, Plus, RefreshCw, Search, UserCheck, UserX, X }
-  from "lucide-react";
+import { useEffect, useState } from "react";
+import { CopyPlus, FilterX, PackageOpen, Pencil, Plus, RefreshCw, Search, UserCheck, UserX, Wand2 } from "lucide-react";
 import { api } from "../api";
-import type { ExerciseSummary, FullExercise, PackageResult } from "../types";
+import type { ExerciseSummary, FullExercise } from "../types";
 import { useLang, type Translate } from "../i18n";
 import { useFeatures } from "../app/features";
 import { describeError } from "../lib/errors";
 import { DATE_RANGES, EXERCISE_SORTS, inDateRange, sortExercises, useExerciseSort, type DateRange,
          type ExerciseSort } from "../lib/exerciseOrder";
 import { formatDate, formatDateTime, parseServerTime } from "../lib/time";
-import { Button, CopyButton, EmptyState, Input, Loading, Notice, Select, useConfirm, useToast } from "./ui";
-import { ExerciseFormModal, errorLines } from "./ExerciseFormModal";
+import { Button, CopyButton, EmptyState, Input, Loading, Notice, Select, useToast } from "./ui";
+import { ExerciseFormModal } from "./ExerciseFormModal";
+import { WizardModal } from "./WizardModal";
 import "../styles/exercises.css";
 import { textDir } from "../lib/textDir";
 
-type FormState =
-  | { mode: "create"; initial?: undefined }
-  | { mode: "edit" | "duplicate"; initial: FullExercise };
+type FormState = { mode: "edit" | "duplicate"; initial: FullExercise };
 
-/** What the last upload ended in: installed, or refused (here or by the server). */
-type Upload =
-  | { ok: true; name: string; result: PackageResult; replaced: boolean }
-  | { ok: false; name: string; errors: string[]; warnings: string[] };
-
-type CardAction = "edit" | "duplicate" | "export" | "active";
+type CardAction = "edit" | "duplicate" | "active";
 type Titled = { title_en?: string | null; title_he?: string | null; exercise_id?: string };
 
-// The server refuses bigger zips (backend/packages.py, _ZIP_MAX).
-const MAX_ZIP_BYTES = 50_000_000;
-
 const cardId = (id: string) => `vc-exercise-${id}`;
-const looksLikeZip = (f: File) => /\.zip$/i.test(f.name) || /zip/i.test(f.type);
-
-/** The file's bytes as base64. */
-async function fileBase64(file: File): Promise<string> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let bin = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
-}
 
 function stepsText(n: number, t: Translate) {
   return n === 1 ? t("exOneStep") : t("exSteps", { n });
@@ -65,24 +46,21 @@ function datesText(ex: ExerciseSummary, t: Translate, lang: "en" | "he") {
 
 // The "Exercises" tab: lists every exercise (built-in samples, ones written in
 // the form, and packages from the private data folder), lets the lecturer pick
-// the one students without a course get, create / edit / duplicate, upload a
-// package zip, export, and reload the packages from disk. New labs are written
-// in Claude Code (the exercise skill) and installed with the MCP tool
-// push_exercise, or uploaded here.
+// the one students without a course get, edit / duplicate, and reload the
+// packages from disk. A new lab is built in the wizard (WizardModal) from the
+// lecturer's files or idea; the lecturer's own Claude Code session can also
+// install one with the MCP tool push_exercise.
 export function ExercisesPanel({ onActiveChanged }: { onActiveChanged: () => void }) {
   const { t, lang } = useLang();
   const { plugin } = useFeatures();
   const toast = useToast();
-  const confirm = useConfirm();
   const [exercises, setExercises] = useState<ExerciseSummary[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
+  const [wizardOpen, setWizardOpen] = useState(false);
   const [busy, setBusy] = useState<{ id: string; what: CardAction } | null>(null);
   const [loadErrors, setLoadErrors] = useState<{ folder: string; error: string }[]>([]);
   const [folder, setFolder] = useState<string | null>(null);
-  const [upload, setUpload] = useState<Upload | null>(null);
-  const [uploading, setUploading] = useState<string | null>(null);
-  const [dragOver, setDragOver] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useExerciseSort();
@@ -90,7 +68,6 @@ export function ExercisesPanel({ onActiveChanged }: { onActiveChanged: () => voi
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [flashId, setFlashId] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
 
   const titleOf = (ex: Titled) =>
     (lang === "he" ? ex.title_he || ex.title_en : ex.title_en) || ex.exercise_id || "";
@@ -120,73 +97,6 @@ export function ExercisesPanel({ onActiveChanged }: { onActiveChanged: () => voi
     return () => window.clearTimeout(timer);
   }, [flashId, exercises]);
 
-  const uploadZip = async (file: File) => {
-    if (uploading) return;
-    setUpload(null);
-    if (!looksLikeZip(file)) {
-      setUpload({ ok: false, name: file.name, errors: [t("exUpNotZip", { name: file.name })], warnings: [] });
-      if (fileInput.current) fileInput.current.value = "";
-      return;
-    }
-    if (file.size > MAX_ZIP_BYTES) {
-      const size = (file.size / 1_000_000).toFixed(1);
-      setUpload({ ok: false, name: file.name, errors: [t("exUpTooBig", { name: file.name, size })], warnings: [] });
-      if (fileInput.current) fileInput.current.value = "";
-      return;
-    }
-    setUploading(file.name);
-    try {
-      const zip = await fileBase64(file);
-      // First without replacing: an installed exercise with the same id is replaced only when the lecturer says so.
-      let result = await api.importExercise(zip, false);
-      let replaced = false;
-      if (!result.ok && result.errors.some((e) => e.includes("already installed"))) {
-        const id = result.summary.exercise_id ?? file.name;
-        const yes = await confirm({
-          title: t("exUpReplaceTitle"),
-          body: t("exUpReplaceBody", { id }),
-          confirmLabel: t("exUpReplace"),
-        });
-        if (!yes) {
-          toast.info(t("exUpKept", { id }));
-          return;
-        }
-        result = await api.importExercise(zip, true);
-        replaced = true;
-      }
-      if (result.ok) {
-        setUpload({ ok: true, name: file.name, result, replaced });
-        clearFilters();
-        setFlashId(result.summary.exercise_id ?? null);
-      } else {
-        setUpload({ ok: false, name: file.name, errors: result.errors, warnings: result.warnings });
-      }
-      refresh();
-      onActiveChanged();
-    } catch (e) {
-      setUpload({ ok: false, name: file.name, errors: errorLines(e, t), warnings: [] });
-    } finally {
-      setUploading(null);
-      if (fileInput.current) fileInput.current.value = "";
-    }
-  };
-
-  const onDragOver = (e: DragEvent<HTMLLabelElement>) => {
-    if (!e.dataTransfer.types.includes("Files")) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = uploading ? "none" : "copy";
-    setDragOver(true);
-  };
-  const onDragLeave = (e: DragEvent<HTMLLabelElement>) => {
-    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false);
-  };
-  const onDrop = (e: DragEvent<HTMLLabelElement>) => {
-    e.preventDefault();
-    setDragOver(false);
-    const file = e.dataTransfer.files?.[0];
-    if (file && !uploading) uploadZip(file);
-  };
-
   const reload = async () => {
     setReloading(true);
     try {
@@ -201,23 +111,6 @@ export function ExercisesPanel({ onActiveChanged }: { onActiveChanged: () => voi
       toast.error(t("exReloadFailed"), e);
     } finally {
       setReloading(false);
-    }
-  };
-
-  const exportZip = async (id: string) => {
-    setBusy({ id, what: "export" });
-    try {
-      const url = URL.createObjectURL(await api.exportExercise(id));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${id}.zip`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast.success(t("exExported", { file: `${id}.zip` }));
-    } catch (e) {
-      toast.error(t("exExportFailed"), e);
-    } finally {
-      setBusy(null);
     }
   };
 
@@ -277,8 +170,13 @@ export function ExercisesPanel({ onActiveChanged }: { onActiveChanged: () => voi
     && inDateRange(ex, range, from, to)), sort, lang);
   const anyActive = !!exercises?.some((ex) => ex.is_active);
 
-  const dropCls = ["vc-exercises-drop", dragOver && !uploading ? "vc-exercises-drop--over" : "",
-    uploading ? "vc-exercises-drop--busy" : ""].filter(Boolean).join(" ");
+  // The wizard installed a new lab: show it in the list and light it up.
+  const afterWizard = (savedId: string) => {
+    clearFilters();
+    setFlashId(savedId);
+    refresh();
+    onActiveChanged();
+  };
 
   return (
     <section>
@@ -288,49 +186,11 @@ export function ExercisesPanel({ onActiveChanged }: { onActiveChanged: () => voi
           <p className="vc-exercises-lead">{t("exLead")}</p>
         </div>
         <div className="vc-section__actions">
-          <Button variant="primary" icon={<Plus />} onClick={() => setForm({ mode: "create" })}>
+          <Button variant="primary" icon={<Wand2 />} onClick={() => setWizardOpen(true)}>
             {t("newExercise")}
           </Button>
         </div>
       </div>
-
-      {/* Uploading a package: the label is the drop zone and opens the file picker. */}
-      <div className="vc-card u-mb-16">
-        <label className={dropCls} onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
-               aria-busy={uploading ? true : undefined}>
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".zip,application/zip"
-            className="u-sr"
-            disabled={!!uploading}
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadZip(f); }}
-          />
-          <span className="vc-exercises-drop__icon" aria-hidden="true">
-            {uploading ? <span className="vc-spinner" /> : <CloudUpload />}
-          </span>
-          <span className="u-grow">
-            <span className="vc-exercises-drop__title">
-              {uploading ? t("exUpBusy", { name: uploading }) : (
-                <>{t("exUpDrop")} <span className="vc-exercises-drop__choose">{t("exUpChoose")}</span></>
-              )}
-            </span>
-            <span className="vc-exercises-drop__text">{t("exUpWhat")}</span>
-          </span>
-        </label>
-        <details className="vc-exercises-details">
-          <summary>{t("exUpDetails")}</summary>
-          <dl className="vc-exercises-files">
-            <dt dir="ltr">exercise.yaml</dt><dd>{t("exUpPkgExercise")}</dd>
-            <dt dir="ltr">teacher.yaml</dt><dd>{t("exUpPkgTeacher")}</dd>
-            <dt dir="ltr">faq.yaml</dt><dd>{t("exUpPkgFaq")}</dd>
-            <dt dir="ltr">files/</dt><dd>{t("exUpPkgFiles")}</dd>
-          </dl>
-          <p className="u-muted">{t("exUpPkgZip")}</p>
-        </details>
-      </div>
-
-      {upload && <UploadResult upload={upload} titleOf={titleOf} onDismiss={() => setUpload(null)} />}
 
       {loadErrors.length > 0 && (
         <Notice tone="danger" className="u-mb-16" title={t("exLoadErrorsTitle")}>
@@ -355,7 +215,7 @@ export function ExercisesPanel({ onActiveChanged }: { onActiveChanged: () => voi
       {exercises === null && !listError && <Loading />}
       {exercises?.length === 0 && (
         <EmptyState icon={<PackageOpen />} title={t("exEmptyTitle")}
-                    actions={<Button icon={<Plus />} onClick={() => setForm({ mode: "create" })}>{t("newExercise")}</Button>}>
+                    actions={<Button icon={<Plus />} onClick={() => setWizardOpen(true)}>{t("newExercise")}</Button>}>
           {t("noExercises")}
         </EmptyState>
       )}
@@ -456,10 +316,6 @@ export function ExercisesPanel({ onActiveChanged }: { onActiveChanged: () => voi
                             onClick={() => openWith(ex.exercise_id, "duplicate")}>
                       {t("duplicate")}
                     </Button>
-                    <Button variant="quiet" size="sm" icon={<Download />} busy={mine === "export"} disabled={!!mine}
-                            onClick={() => exportZip(ex.exercise_id)}>
-                      {t("exportExercise")}
-                    </Button>
                   </div>
                   <div className="vc-exercises-card__foot">
                     <Button variant="quiet" size="sm" icon={ex.is_active ? <UserX /> : <UserCheck />}
@@ -493,54 +349,13 @@ export function ExercisesPanel({ onActiveChanged }: { onActiveChanged: () => voi
           onSaved={afterSave}
         />
       )}
+      {wizardOpen && (
+        <WizardModal
+          onClose={() => setWizardOpen(false)}
+          onBuilt={afterWizard}
+          onOpenEditor={(id) => { setWizardOpen(false); openWith(id, "edit"); }}
+        />
+      )}
     </section>
-  );
-}
-
-/** What the last upload ended in: what was installed and what to do next, or why it wasn't. */
-function UploadResult({ upload, titleOf, onDismiss }: {
-  upload: Upload;
-  titleOf: (s: Titled) => string;
-  onDismiss: () => void;
-}) {
-  const { t } = useLang();
-  const dismiss = (
-    <Button variant="quiet" size="sm" iconOnly icon={<X />} aria-label={t("exUpDismiss")} onClick={onDismiss} />
-  );
-  const warnings = upload.ok ? upload.result.warnings : upload.warnings;
-  const notes = warnings.length > 0 && (
-    <details className="u-mt-8">
-      <summary className="u-bold">{t("exUpNotes", { n: warnings.length })}</summary>
-      <ul className="vc-exercises-list u-mt-4">
-        {warnings.map((w, i) => <li key={i} dir={textDir(w)}>{w}</li>)}
-      </ul>
-    </details>
-  );
-
-  if (!upload.ok) {
-    return (
-      <Notice tone="danger" className="u-mb-16" action={dismiss}
-              title={<span>{t("exUpFailed", { name: upload.name })}</span>}>
-        <ul className="vc-exercises-list">
-          {upload.errors.map((e, i) => <li key={i} dir={textDir(e)}>{e}</li>)}
-        </ul>
-        {notes}
-      </Notice>
-    );
-  }
-
-  // The server's summary also carries the Hebrew title (not in the shared type).
-  const s = upload.result.summary as PackageResult["summary"] & { title_he?: string | null };
-  const counts = [stepsText(s.steps ?? 0, t), t("exBank", { n: s.bank_questions ?? 0 })].join(" · ");
-  return (
-    <Notice tone="success" className="u-mb-16" action={dismiss}
-            title={<span>{t(upload.replaced ? "exUpReplaced" : "exUpInstalled", { title: titleOf(s) })}</span>}>
-      <div className="u-row u-wrap u-gap-8">
-        {s.exercise_id && <code dir="ltr">{s.exercise_id}</code>}
-        <span>{counts}</span>
-      </div>
-      <p className="u-mt-4 u-bold">{t("exUpNext")}</p>
-      {notes}
-    </Notice>
   );
 }

@@ -4,7 +4,7 @@
 /* ---------- the tab ---------- */
 .vc-exercises-lead { max-width: 720px; margin-top: 2px; color: var(--c-text-3); font-size: var(--fs-sm); }
 
-/* The upload area: a drop zone that is also the file picker's label. */
+/* A drop zone that is also the file picker's label (the wizard's files). */
 .vc-exercises-drop {
   position: relative; display: flex; align-items: center; gap: 14px; padding: 18px 20px;
   border: 2px dashed var(--c-border-strong); border-radius: var(--radius-lg);
@@ -22,12 +22,6 @@
 .vc-exercises-drop__title { display: block; font-size: var(--fs-md); font-weight: 650; color: var(--c-text); }
 .vc-exercises-drop__choose { color: var(--c-brand); text-decoration: underline; text-underline-offset: 2px; }
 .vc-exercises-drop__text { display: block; margin-top: 2px; color: var(--c-text-3); font-size: var(--fs-sm); }
-
-.vc-exercises-details { margin-top: 10px; font-size: var(--fs-sm); color: var(--c-text-2); }
-.vc-exercises-details > summary { font-weight: 600; color: var(--c-brand); width: max-content; max-width: 100%; }
-.vc-exercises-files { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; margin: 10px 0 6px; }
-.vc-exercises-files > dt { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--c-text); padding-top: 1px; }
-.vc-exercises-files > dd { margin: 0; min-width: 0; }
 
 .vc-exercises-list { margin: 0; padding-inline-start: 18px; }
 .vc-exercises-list > li + li { margin-top: 3px; }
@@ -122,3 +116,65 @@
 }
 button.vc-exercises-attention:hover { text-decoration: underline; }
 .vc-exercises-attention > svg { width: 16px; height: 16px; flex: none; }
+
+/* ---------- a step's guided solution (read-only) ---------- */
+.vc-solution { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--c-border); border-radius: var(--radius-sm); background: var(--c-surface); }
+.vc-solution > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; cursor: pointer; }
+.vc-solution__path { margin: 10px 0 0; padding-inline-start: 20px; display: grid; gap: 10px; font-size: var(--fs-sm); }
+.vc-solution__code {
+  margin: 6px 0 4px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--c-surface-3);
+  font-family: var(--font-mono); font-size: var(--fs-xs); white-space: pre-wrap; overflow-wrap: anywhere; text-align: left;
+}
+.vc-solution__output { background: var(--c-surface-2); border: 1px dashed var(--c-border-strong); }
+
+/* ---------- the wizard ---------- */
+.vc-wizard-steps { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 16px; padding: 0; list-style: none; font-size: var(--fs-sm); color: var(--c-text-3); }
+.vc-wizard-steps > li { display: inline-flex; align-items: center; gap: 6px; }
+.vc-wizard-steps__n {
+  display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%;
+  border: 1px solid var(--c-border-strong); font-size: var(--fs-xs); font-weight: 700;
+}
+.vc-wizard-steps__now { color: var(--c-text); font-weight: 700; }
+.vc-wizard-steps__now .vc-wizard-steps__n { background: var(--c-brand); border-color: var(--c-brand); color: #fff; }
+.vc-wizard-steps__done .vc-wizard-steps__n { background: var(--c-brand-soft); border-color: var(--c-brand-border); color: var(--c-brand); }
+.vc-wizard-h { font-size: var(--fs-md); font-weight: 700; margin-bottom: 8px; }
+
+.vc-wizard-files { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.vc-wizard-files > li {
+  display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 4px 4px 10px;
+  border: 1px solid var(--c-border); border-radius: var(--radius-sm); background: var(--c-surface-2); font-size: var(--fs-sm);
+}
+.vc-wizard-files > li > svg { flex: none; width: 16px; height: 16px; color: var(--c-text-3); }
+
+.vc-wizard-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 16px; margin-top: 12px; }
+.vc-wizard-choice .vc-segmented { flex-wrap: wrap; }
+.vc-wizard-key { display: flex; flex-wrap: wrap; gap: 8px; }
+.vc-wizard-key > .vc-input { flex: 1 1 240px; width: auto; }
+.vc-wizard-ext { width: 13px; height: 13px; margin-inline-start: 4px; vertical-align: -2px; }
+
+.vc-wizard-working { display: flex; align-items: center; gap: 14px; padding: 18px 4px; }
+
+.vc-wizard-outline { display: grid; gap: 8px; margin: 0 0 12px; padding: 0; list-style: none; }
+.vc-wizard-outline__step {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px;
+  border: 1px solid var(--c-border); border-radius: var(--radius); background: var(--c-surface-2);
+}
+.vc-wizard-outline__n {
+  flex: none; display: grid; place-items: center; width: 26px; height: 26px; margin-top: 4px; border-radius: 50%;
+  background: var(--c-surface); border: 1px solid var(--c-border-strong); font-weight: 700; font-size: var(--fs-sm);
+}
+.vc-wizard-outline__tools { display: flex; flex-direction: column; gap: 2px; }
+.vc-textarea.vc-wizard-outline__summary { min-height: 0; height: auto; resize: vertical; }
+
+.vc-wizard-stages { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.vc-wizard-stages > li { display: flex; align-items: center; gap: 10px; color: var(--c-text-3); }
+.vc-wizard-stages > li > svg { width: 18px; height: 18px; flex: none; }
+.vc-wizard-stages__now { color: var(--c-text) !important; font-weight: 700; }
+.vc-wizard-stages__done { color: var(--c-success) !important; }
+
+.vc-wizard-facts { margin: 0; padding-inline-start: 18px; display: grid; gap: 3px; }
+
+@media (max-width: 560px) {
+  .vc-wizard-outline__tools { flex-direction: row; }
+  .vc-wizard-outline__step { flex-wrap: wrap; }
+}

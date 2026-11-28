@@ -1,11 +1,8 @@
-import base64
-import binascii
 from pathlib import Path
 from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from backend import db, deps, exercises, open_questions, packages, pacing, steps, terminal, transcript
 from backend.routes import sessions as sessions_routes
@@ -165,9 +162,11 @@ def _full(ex: dict[str, Any]) -> dict[str, Any]:
         "output_in_chat": pacing.output_in_chat(ex),
         "answer_in_chat": open_questions.answer_in_chat(ex),
         "quiz_review": pacing.quiz_review(ex),
-        # Steps with their teacher-only fields (this view is for the teacher).
+        # Steps with their teacher-only fields (this view is for the teacher),
+        # the guided solution among them (shown read-only in the editor).
         "steps": [
-            {**{k: st.get(k) for k in ("title", "text", "minutes", "expected", "questions", "expected_output")},
+            {**{k: st.get(k) for k in ("title", "text", "minutes", "expected", "questions", "expected_output",
+                                       "solution")},
              "expect_output": pacing.output_rules(st)}
             for st in ex.get("steps") or []
         ],
@@ -203,23 +202,11 @@ def exercises_status(teacher: dict = Depends(deps.require_teacher)):
             "load_errors": exercises.load_errors()}
 
 
-class ZipRequest(BaseModel):
-    zip_base64: str
-    # Replace an installed exercise with the same id (the old one is kept in .previous/).
-    replace: bool = True
-
-
 class FolderRequest(BaseModel):
     # A package folder on this computer (the server runs on the lecturer's machine).
     path: str
+    # Replace an installed exercise with the same id (the old one is kept in .previous/).
     replace: bool = True
-
-
-def _zip_bytes(b64: str) -> bytes:
-    try:
-        return base64.b64decode(b64, validate=True)
-    except (binascii.Error, ValueError):
-        raise HTTPException(400, "The upload couldn't be read (expected a base64 zip).")
 
 
 def _installed(result: dict[str, Any]) -> dict[str, Any]:
@@ -233,15 +220,10 @@ def _installed(result: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-@router.post("/exercises/import")
-def import_package(req: ZipRequest, teacher: dict = Depends(deps.require_teacher)):
-    """The dashboard's "Upload exercise": a zipped package folder."""
-    return _installed(packages.install_zip(_zip_bytes(req.zip_base64), req.replace))
-
-
 @router.post("/exercises/install")
 def install_package(req: FolderRequest, teacher: dict = Depends(deps.require_teacher)):
-    """Install a package folder from this computer (the MCP tool push_exercise)."""
+    """Install a package folder from this computer (the MCP tool push_exercise).
+    New labs come from the dashboard's wizard (routes/wizard.py)."""
     folder = Path(req.path).expanduser()
     if not (folder / packages.EXERCISE_FILE).is_file():
         raise HTTPException(404, f"No {packages.EXERCISE_FILE} in {folder}")
@@ -263,17 +245,6 @@ def reload_exercises(teacher: dict = Depends(deps.require_teacher)):
     exercises.reload_all()
     return {"exercises": _summaries(),
             "load_errors": exercises.load_errors()}
-
-
-@router.get("/exercises/{exercise_id}/export")
-def export_package(exercise_id: str, teacher: dict = Depends(deps.require_teacher)):
-    """Any exercise as a package zip (exercise.yaml + teacher.yaml + files/)."""
-    try:
-        ex = exercises.get(exercise_id)
-    except KeyError:
-        raise HTTPException(404, f"Unknown exercise '{exercise_id}'")
-    return Response(packages.export_zip(ex), media_type="application/zip",
-                    headers={"Content-Disposition": f'attachment; filename="{exercise_id}.zip"'})
 
 
 @router.get("/exercises/{exercise_id}")
@@ -306,6 +277,24 @@ class OutputCheck(BaseModel):
     hint: Optional[str] = None  # what the teacher sees when it doesn't match
 
 
+class SolutionAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    do: str = Field(min_length=1)
+    code: Optional[str] = None
+    why: Optional[str] = None
+    output: Optional[str] = None
+
+
+class SolutionPayload(BaseModel):
+    """A step's guided solution (packages.SOLUTION_KEYS)."""
+    model_config = ConfigDict(extra="forbid")
+    source: Literal["document", "model"]
+    checked: bool = False
+    path: list[SolutionAction] = Field(min_length=1)
+    mistakes: list[str] = Field(default_factory=list)
+    say_in_class: Optional[str] = None
+
+
 class StepPayload(BaseModel):
     title: str
     text: str
@@ -317,6 +306,13 @@ class StepPayload(BaseModel):
     # None keeps what the exercise has.
     expected_output: Optional[str] = None
     expect_output: Optional[list[OutputCheck]] = None
+    # The guided solution: None keeps what the exercise has (the editor shows it
+    # read-only and sends it only when duplicating).
+    solution: Optional[SolutionPayload] = None
+    # The step's number in the exercise as it was loaded (1-based), so a step
+    # the editor moved keeps its teacher-only keys; 0 = a new step. None: an
+    # older editor, matched by position.
+    from_step: Optional[int] = Field(default=None, ge=0)
 
 
 class ExercisePayload(BaseModel):
