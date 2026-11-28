@@ -1,11 +1,11 @@
-# Writing exercises
+# The files of a lab
 
-An exercise is a **package**: a folder of text files. Copy
-[`first-lab/`](first-lab), change it, zip the folder, and drop the zip on the
-dashboard's **Exercises** tab. The upload is checked before anything is
-installed: errors say what to fix, notes point at likely mistakes. Upload a
-package with the same `exercise_id` again to update it (the dashboard asks
-first; the previous version is kept in a backup folder).
+A new lab is built in the dashboard: *Exercises → New exercise* opens a wizard
+that turns your Word, PDF or PowerPoint files, or an idea in a few lines, into
+a whole lab with your own Claude or Gemini key (see
+[the lecturer's guide](../docs/GUIDE.md#new-labs-the-wizard)). This page
+describes what the wizard writes: a **package**, a folder of text files.
+[`first-lab/`](first-lab) is a small one to read.
 
 Then offer the exercise in a course (*Courses & students → the course → tick
 it*). Students see only the exercises their course offers.
@@ -17,16 +17,14 @@ first-lab/
   faq.yaml        optional: the question bank
   files/          optional: what students download from the chat
   solution/       optional: your solution; never served
+  source/         the files the wizard built the lab from; never served
   source.md       optional: where the lab came from; never served
 ```
 
-Zipping: on macOS right-click the folder → *Compress*; on Windows right-click →
-*Send to → Compressed (zipped) folder*. The zip may hold the folder itself or
-its contents.
-
-Installed packages live in `data/exercises/<exercise_id>/` in the REINS Edu
-folder. You can also edit those files directly and press *Reload from disk* on
-the Exercises tab, and *Export* gives any exercise back as a zip.
+Installed labs live in `data/exercises/<exercise_id>/` in the REINS Edu
+folder. The dashboard's exercise form edits their texts, expected answers and
+output checks and writes them back into these files. You can also edit the
+files directly and press *Reload from disk* on the Exercises tab.
 
 ## exercise.yaml
 
@@ -119,6 +117,19 @@ steps:
         always: true                          # asked without your approval
       - q: Why does range(1, 6) stop at 5?
         answer: range stops before its end value.   # asked once you approve it
+    solution:                                 # the guided solution, for you only
+      source: model                           # document (your file had it) | model
+      checked: true                           # its output passes expect_output
+      path:                                   # what to do, in order
+        - do: Run the version check.
+          code: |
+            python3 --version
+          why: It prints the version of the Python that runs your programs.
+          output: |
+            Python 3.12.6
+      mistakes:                               # optional
+        - On Windows the command is python, not python3.
+      say_in_class: Ask who has more than one Python installed.   # optional
 ```
 
 A pasted output that passes every check moves the student on by itself; one
@@ -145,7 +156,7 @@ questions:
 
 About 50 questions cover most of what a class asks.
 
-## Other ways to write a package
+## Other ways to write a lab
 
 - **From one Markdown file.** A long lab is easier to write as a single
   Markdown file: `uv run python scripts/steps_from_markdown.py <folder>/source.md`
@@ -155,6 +166,6 @@ About 50 questions cover most of what a class asks.
   (or another MCP client) tools for your own REINS Edu: start a package, check
   it, install it, import students, read an anonymized class report. See
   [docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md#writing-exercises-with-a-coding-agent).
-- **In the dashboard.** *Exercises → New exercise* writes a simple exercise
-  (brief, steps, expected answers, tutor notes) without files; class pacing,
-  quiz questions, the question bank and files come only from a package.
+- **The installed lab, by hand.** Change the files in
+  `data/exercises/<exercise_id>/` and press *Reload from disk*. The check runs
+  on every load, and a lab that doesn't load is listed with the reason.

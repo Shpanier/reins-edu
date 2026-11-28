@@ -101,25 +101,34 @@ REINS Edu רץ. לוח הבקרה נמצא בכתובת **http://localhost:8010*
 
 ## הוספת תרגיל
 
-תרגיל הוא **חבילה**: תיקייה עם כמה קובצי טקסט.
+הכפתור "תרגיל חדש" בלשונית "תרגילים" פותח אשף. מעלים קובץ Word, PDF או
+PowerPoint, למשל תרגיל ישן, מצגת או דף עבודה, או כותבים רעיון בכמה שורות.
+בוחרים שפה, סוג (בכיתה או תרגיל בית), מספר שלבים, שאלות הבנה ופתרון מודרך.
+עם מפתח API של Claude או של Gemini, המודל מציע רשימת שלבים, המרצה מתקן אותה,
+ורק אז המעבדה המלאה נבנית, נבדקת ומותקנת. בנייה עם Claude Opus 5.5 עולה בערך
+דולר אחד עד ארבעה.
+
+אחר כך מציעים את התרגיל בקורס: קורסים וסטודנטים ← הקורס ← לסמן את התרגיל.
+הסטודנטים רואים אותו רק מהרגע הזה. כל טקסט, תשובה צפויה ובדיקת פלט אפשר לשנות
+בטופס העריכה. ההסבר המלא נמצא ב־[New labs: the wizard](docs/GUIDE.md#new-labs-the-wizard)
+במדריך למרצה.
+
+מעבדה היא תיקייה עם כמה קובצי טקסט:
 
 <div dir="ltr" align="left">
 
 ```
 my-lab/
   exercise.yaml   what students and the tutor see: the brief, the steps
-  teacher.yaml    only for you: expected answers and output checks, quiz questions
+  teacher.yaml    only for you: expected answers and output checks, quiz questions, the guided solution
   faq.yaml        optional: common questions with ready answers
   files/          optional: what students download
+  source/         the files the lab was built from; never served
 ```
 
 </div>
 
-מכווצים את התיקייה ל־ZIP וגוררים אותה ללשונית **תרגילים**. ההעלאה נבדקת קודם
-ואומרת מה לתקן. אחר כך מציעים את התרגיל בקורס (*קורסים וסטודנטים*). כדי להתחיל,
-העתיקו את מעבדת הדוגמה [`examples/first-lab`](examples/first-lab) וקראו את
-[examples/README.md](examples/README.md). תרגילים פשוטים אפשר לכתוב גם ישירות
-בלוח הבקרה (*תרגילים ← תרגיל חדש*).
+[examples/README.md](examples/README.md) מתאר כל קובץ, עם מעבדת דוגמה קטנה.
 
 ## עדכון, גיבוי, מעבר למחשב אחר
 
@@ -143,7 +152,7 @@ my-lab/
 
 - [מדריך למרצה (באנגלית)](docs/GUIDE.md): מצב בדיקת מרצה, קצב כיתתי, שאלות
   לסטודנטים, בנק השאלות, קורסים ומפגשים, כניסה עם קוד במייל או עם Google, פרטיות.
-- [כתיבת תרגילים (באנגלית)](examples/README.md): מבנה החבילה.
+- [הקבצים של מעבדה (באנגלית)](examples/README.md): מבנה התיקייה.
 - [פיתוח (באנגלית)](docs/DEVELOPMENT.md): הרצה מקוד המקור, בדיקות, מערכת העיצוב
   של לוח הבקרה, כלי MCP לכתיבת תרגילים עם סוכן קוד.
 - **תוסף IDE.** בכיתה משתמשים גם בתוסף ל־PyCharm עם אותו צ'אט בתוך ה־IDE, מצב מבחן

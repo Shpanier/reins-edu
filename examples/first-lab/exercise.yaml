@@ -1,7 +1,7 @@
 # A sample class-paced lab: what students and the tutor see.
 # teacher.yaml next to this file holds what only the lecturer sees.
-# Upload this folder as a zip in the dashboard (Exercises tab), or read
-# examples/README.md to write your own.
+# A small example of what the dashboard's wizard writes (Exercises → New
+# exercise); examples/README.md describes every key.
 exercise_id: first-lab
 title_en: "Your first lab: Python warm-up"
 title_he: "מעבדה ראשונה: חימום בפייתון"

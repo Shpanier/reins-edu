@@ -1,11 +1,13 @@
 # Lecturer's guide
 
 How REINS Edu (**R**eviewed **E**xplanations, **I**nstructor-**N**avigated **S**teps) works in class, and the settings behind each part. To install
-and start, see the [README](../README.md); to write exercises, see
-[examples/README.md](../examples/README.md).
+and start, see the [README](../README.md); to add a lab, see
+[New labs: the wizard](#new-labs-the-wizard); for the files a lab is made
+of, see [examples/README.md](../examples/README.md).
 
 - [Why REINS Edu](#why-reins-edu)
 - [Three ways to steer the tutor](#three-ways-to-steer-the-tutor)
+- [New labs: the wizard](#new-labs-the-wizard)
 - [Courses, students and meetings](#courses-students-and-meetings)
 - [Class-paced labs](#class-paced-labs)
 - [Sharing with students](#sharing-with-students)
@@ -236,6 +238,107 @@ client and every exercise is covered. Each lecturer's "seen up to" is in
 `notification_seen` (`POST /api/notifications/seen`). Browsers play the chime
 only after you clicked somewhere on the page.
 
+## New labs: the wizard
+
+A new lab is added in one way: *Exercises → New exercise* opens a wizard that
+builds the whole lab with your own Claude or Gemini API key.
+
+1. **Where to start.** Upload Word (.docx), PDF or PowerPoint (.pptx) files,
+   up to 5 of them and 20 MB each: an earlier exercise, slides, a worksheet.
+   Or write the idea in a few lines; with files, the lines go to the model
+   too. Then choose:
+   - the language of the lab (Hebrew or English);
+   - the type: *in class, at a shared pace* (you open the steps from the
+     dashboard, [Class-paced labs](#class-paced-labs)) or *homework* (every
+     step open from the start);
+   - the number of steps: as in the document, up to 10, or up to 20;
+   - comprehension questions after important steps, yes or no;
+   - a guided solution for each step, yes or no;
+   - the provider and the model. Claude offers Opus 5.5 (the default) and
+     Sonnet 5.5 (cheaper). Gemini lists the models your key offers, as Google
+     lists them, with the strongest chosen, so a new Gemini model appears
+     without an update. A build with Opus 5.5 costs roughly $1 to $4.
+
+   The wizard uses the key saved in *Settings*. A provider without a key gets a
+   box to paste one: it is saved only in the settings file on this computer,
+   and it does **not** change the provider or the model of the class chat. You
+   can build labs with Claude and run the class on Gemini.
+2. **The steps.** The model reads the material and proposes the steps, each a
+   title and a sentence. Rename them, rewrite them, delete, move and add steps.
+   Only then is the whole lab built, so you don't pay for building the wrong
+   structure.
+3. **Building.** A second call writes the whole lab: what students see (the
+   brief, the steps, the suggestion buttons, the tutor notes) and what only you
+   see (expected answers, expected outputs, output checks, comprehension
+   questions with model answers, the guided solution, starter files when the
+   lab needs them). The result passes the same check every lab passes; when it
+   finds errors, the model gets them back and fixes them once. It takes a few
+   minutes; closing the wizard stops it.
+4. **Draft.** The lab is installed, and *Open in the editor* opens it in the
+   exercise form. No course offers it yet: students see it only once a course
+   offers it (*Courses & students → the course → tick the exercise*).
+
+A PDF goes to the model as it is, pictures included. Word and PowerPoint files
+are read as text on this computer, tables and speaker notes included. The
+files you upload wait in a temporary folder in the data folder and are deleted
+after the build, when you close the wizard, or an hour after the last change.
+The lab keeps a copy of them in its `source/` folder, with a note in
+`source.md` (the options and the steps you approved), so it can be built again.
+Neither is ever served to students.
+
+Editing and duplicating a lab stay in the exercise form; *Reload from disk*
+reads the lab folders again after you change their files by hand. The
+dashboard no longer uploads or exports a lab as a ZIP. The lab's files that
+students download (`files/`, one ZIP per lab) are unchanged.
+
+### The guided solution
+
+With *Guided solution* on, each step gets a `solution` block in teacher.yaml:
+the actions in order (what to do, the code or commands, why, what it prints),
+common mistakes, and what to ask or stress in class. It is marked by where it
+came from: *From the document* when your file had the solution, *Written by
+the model* when it didn't. The output written in the solution is checked
+against the step's output checks (nothing is run): *checked* means it passes
+them.
+
+The exercise form shows each step's solution read-only, and *Full solution*
+shows all of them on one page, for preparing before class. The solution is for
+you only: it never reaches students, their chat or the tutor (the tutor doesn't
+see it at all). Saving the form keeps it, and every other teacher.yaml key the
+form doesn't show, with its step, also when you move steps.
+
+```yaml
+steps:
+  - expected: The squares 1 to 25, one per line.
+    expect_output:
+      - match: '^25$'
+    solution:
+      source: model            # document | model
+      checked: true            # its output passes expect_output
+      path:
+        - do: Loop over range(1, 6) and print i * i.
+          code: |
+            for i in range(1, 6):
+                print(i * i)
+          why: range stops before its end value.
+          output: |
+            1
+            4
+            9
+            16
+            25
+      mistakes:
+        - range(1, 5) stops at 4, so 25 is missing.
+      say_in_class: Ask why range(1, 6) stops at 5.
+```
+
+The API, for the lecturer only: `GET /api/wizard` (limits, which providers
+have a key), `GET /api/wizard/models?provider=anthropic|gemini`, `POST
+/api/wizard/outline` (a form: `files`, `idea`, `options` as JSON),
+`POST /api/wizard/build` (`{job_id, steps, options?}`), `GET` and `DELETE
+/api/wizard/jobs/{id}`. A key is saved with `POST /api/settings/llm` and
+`"use_for_chat": false`.
+
 ## Courses, students and meetings
 
 Everything here is in the dashboard's **Courses & students** tab.
@@ -425,7 +528,8 @@ In `teacher.yaml`, per step:
 ```
 
 All of these can also be seen and changed in the dashboard's exercise editor
-(per step: expected answer, expected output, output checks).
+(per step: expected answer, expected output, output checks; the guided
+solution is shown there read-only).
 
 A long lab is easier to write as one Markdown file: `uv run python
 scripts/steps_from_markdown.py <package>/source.md` writes exercise.yaml and
