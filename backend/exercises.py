@@ -234,6 +234,9 @@ def create(payload: dict[str, Any]) -> dict[str, Any]:
     exercise_id = payload["exercise_id"]
     if exercise_id in _LOADED:
         raise DuplicateExercise(exercise_id)
+    if payload.get("steps"):
+        payload = {**payload, "steps": [{k: v for k, v in st.items() if k != "from_step"}
+                                        for st in payload["steps"]]}
     return _upsert(payload)
 
 
@@ -262,13 +265,16 @@ def update(exercise_id: str, payload: dict[str, Any]) -> dict[str, Any]:
             if existing:
                 payload[key] = existing
     # The edit form sends step text and the expected answer; keep the rest
-    # (os_check, evidence, …) of each step it doesn't mention.
+    # (os_check, evidence, quiz, the guided solution, …) of each step it
+    # doesn't mention, from where the step was before the edit (from_step).
     old_steps = _LOADED[exercise_id].get("steps") or []
-    if payload.get("steps") and old_steps:
-        payload["steps"] = [
-            {**(old_steps[i] if i < len(old_steps) else {}), **{k: v for k, v in st.items() if v is not None}}
-            for i, st in enumerate(payload["steps"])
-        ]
+    if payload.get("steps"):
+        merged = []
+        for i, st in enumerate(payload["steps"]):
+            src = packages._source_index(st, i, len(old_steps))
+            before = dict(old_steps[src]) if src is not None else {}
+            merged.append({**before, **{k: v for k, v in st.items() if v is not None and k != "from_step"}})
+        payload["steps"] = merged
     _validate(payload, "update")
     return _upsert(payload)
 

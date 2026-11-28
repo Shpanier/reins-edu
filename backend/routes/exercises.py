@@ -5,7 +5,7 @@ from typing import Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from backend import db, deps, exercises, open_questions, packages, pacing, steps, terminal, transcript
 from backend.routes import sessions as sessions_routes
@@ -165,9 +165,11 @@ def _full(ex: dict[str, Any]) -> dict[str, Any]:
         "output_in_chat": pacing.output_in_chat(ex),
         "answer_in_chat": open_questions.answer_in_chat(ex),
         "quiz_review": pacing.quiz_review(ex),
-        # Steps with their teacher-only fields (this view is for the teacher).
+        # Steps with their teacher-only fields (this view is for the teacher),
+        # the guided solution among them (shown read-only in the editor).
         "steps": [
-            {**{k: st.get(k) for k in ("title", "text", "minutes", "expected", "questions", "expected_output")},
+            {**{k: st.get(k) for k in ("title", "text", "minutes", "expected", "questions", "expected_output",
+                                       "solution")},
              "expect_output": pacing.output_rules(st)}
             for st in ex.get("steps") or []
         ],
@@ -306,6 +308,24 @@ class OutputCheck(BaseModel):
     hint: Optional[str] = None  # what the teacher sees when it doesn't match
 
 
+class SolutionAction(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    do: str = Field(min_length=1)
+    code: Optional[str] = None
+    why: Optional[str] = None
+    output: Optional[str] = None
+
+
+class SolutionPayload(BaseModel):
+    """A step's guided solution (packages.SOLUTION_KEYS)."""
+    model_config = ConfigDict(extra="forbid")
+    source: Literal["document", "model"]
+    checked: bool = False
+    path: list[SolutionAction] = Field(min_length=1)
+    mistakes: list[str] = Field(default_factory=list)
+    say_in_class: Optional[str] = None
+
+
 class StepPayload(BaseModel):
     title: str
     text: str
@@ -317,6 +337,13 @@ class StepPayload(BaseModel):
     # None keeps what the exercise has.
     expected_output: Optional[str] = None
     expect_output: Optional[list[OutputCheck]] = None
+    # The guided solution: None keeps what the exercise has (the editor shows it
+    # read-only and sends it only when duplicating).
+    solution: Optional[SolutionPayload] = None
+    # The step's number in the exercise as it was loaded (1-based), so a step
+    # the editor moved keeps its teacher-only keys; 0 = a new step. None: an
+    # older editor, matched by position.
+    from_step: Optional[int] = Field(default=None, ge=0)
 
 
 class ExercisePayload(BaseModel):
