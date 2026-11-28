@@ -117,11 +117,11 @@ if code:
     check("a wrong password is refused", status in (401, 403), status)
 
 if (ROOT / ".git").exists():
-    out = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--ignored", "--untracked-files=all"],
-                         capture_output=True, text=True, encoding="utf-8").stdout
+    out = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "-z", "--ignored",
+                          "--untracked-files=all"], capture_output=True, text=True, encoding="utf-8").stdout
     allowed = (".venv/", "data/", ".pytest_cache/", ".files/", ".chainlit/translations/", "pytest.log", "server.log")
-    stray = [line[3:] for line in out.splitlines()
-             if not line[3:].startswith(allowed) and "__pycache__/" not in line and not line.endswith(".pyc")]
+    stray = [e[3:] for e in out.split("\0") if e
+             if not e[3:].startswith(allowed) and "__pycache__/" not in e and not e.endswith(".pyc")]
     check("nothing of the lecturer's in the program's folder (it is all in data/)", not stray, stray[:10])
 
 print("FAILED: " + ", ".join(failed) if failed else "all smoke checks passed")

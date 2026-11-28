@@ -18,7 +18,12 @@ data folder of their own and runs the same code.
 Installs made before 1.1 kept .env and reins.db next to the code. When such an
 install uses the default data/ folder, `migrate()` moves both into it once (with
 a copy in backups/ first). An install that chose its own places (DB_PATH,
-REINS_ENV_FILE, REINS_DATA_DIR, or a private folder next to the code) keeps them.
+REINS_ENV_FILE, REINS_DATA_DIR) keeps them.
+
+A private folder next to the program (../ReinsPrivateData) is the layout from
+before 1.1, in which several copies of the program can share one folder of labs:
+there the settings and the database stay next to each copy's code, as they were,
+so one copy never picks up another's.
 
 Standard library only: backend/updater.py and backend/launcher.py import it
 before the program's packages are known to be installed.
@@ -66,12 +71,19 @@ def is_default() -> bool:
     return not _env("DATA_DIR") and _private_dir() is None
 
 
+def _shared_private_folder() -> bool:
+    return not _env("DATA_DIR") and _private_dir() is not None
+
+
 def env_file() -> Path:
     """The settings file: REINS_ENV_FILE; else data/settings.env; else the .env
-    an older install keeps next to the code; else a new data/settings.env."""
+    an older install keeps next to the code; else a new data/settings.env. With
+    a private folder next to the program: .env next to the code, as before 1.1."""
     chosen = _env("ENV_FILE")
     if chosen:
         return Path(chosen).expanduser()
+    if _shared_private_folder():
+        return APP_ROOT / _LEGACY_ENV
     new = data_dir() / SETTINGS_FILE
     if new.is_file():
         return new
@@ -91,11 +103,14 @@ def _legacy_db() -> Optional[Path]:
 def db_path() -> Path:
     """The database file: DB_PATH (relative to the program's folder); else
     data/reins.db; else the database an older install keeps next to the code;
-    else a new data/reins.db."""
+    else a new data/reins.db. With a private folder next to the program: next
+    to the code, as before 1.1."""
     chosen = os.environ.get("DB_PATH", "").strip()
     if chosen:
         p = Path(chosen).expanduser()
         return p if p.is_absolute() else APP_ROOT / p
+    if _shared_private_folder():
+        return _legacy_db() or APP_ROOT / DB_FILE
     new = data_dir() / DB_FILE
     if new.is_file():
         return new

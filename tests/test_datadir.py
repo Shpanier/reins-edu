@@ -116,6 +116,17 @@ def test_a_private_folder_next_to_the_program_keeps_the_old_layout(app):
     assert datadir.db_path() == app / "vericlass.db"
 
 
+def test_copies_sharing_a_private_folder_never_write_settings_or_a_database_into_it(app):
+    """Several worktrees next to one ../VeriClassPrivateData: each keeps its own."""
+    private = app.parent / "VeriClassPrivateData"
+    private.mkdir()
+    assert datadir.env_file() == app / ".env"
+    assert datadir.db_path() == app / "reins.db"
+    (private / "settings.env").write_text("X=1\n", encoding="utf-8")
+    _db(private / "reins.db")
+    assert datadir.env_file() == app / ".env" and datadir.db_path() == app / "reins.db"
+
+
 def test_reins_data_dir_keeps_the_old_layout(app, monkeypatch, tmp_path):
     monkeypatch.setenv("REINS_DATA_DIR", str(tmp_path / "elsewhere"))
     (app / ".env").write_text("X=1\n", encoding="utf-8")
