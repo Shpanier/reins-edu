@@ -41,6 +41,7 @@
     <div class="actions">
       <a class="btn primary" href="#install">התקנה</a>
       <a class="btn" href="https://github.com/Shpanier/reins-edu">קוד המקור ב-GitHub</a>
+      <a class="btn wait" href="#waitlist">רשימת המתנה<small>לאתר שלא מצריך התקנה</small></a>
     </div>
     <p class="note">חינם ובקוד פתוח (MIT). התוכנה רצה על המחשב של המרצה, והסטודנטים צריכים רק דפדפן.</p>
     <figure class="pip">
@@ -160,17 +161,17 @@ Talk to me in Hebrew.</pre><button type="button" data-copy data-done="הועתק
         <li class="card"><h3>שרת של המחלקה</h3>
           <p>אותה שורת התקנה עובדת גם על שרת Linux של המחלקה או של המכללה, והסטודנטים נכנסים בכתובת של המכללה. את הדשבורד המרצה פותח דרך SSH.</p>
           <p class="more"><a href="https://github.com/Shpanier/reins-edu/blob/main/docs/GUIDE.md#on-a-department-or-college-server">המדריך להתקנה על שרת (באנגלית)</a></p></li>
-        <li class="card"><h3>רשימת המתנה לגרסה בלי התקנה</h3>
-          <p>מי שמעדיף גרסה בלי שום התקנה משאיר פרטים בטופס שלמטה, ומקבל מייל כשהיא תהיה מוכנה.</p>
+        <li class="card"><h3>רשימת המתנה</h3>
+          <p>אם אתם לא רוצים להתקין, אנא הצטרפו לרשימת ההמתנה ונודיע לכם כשיהיה אתר זמין שלא מצריך התקנה בשבועות הקרובים.</p>
           <p class="more"><a href="#waitlist">לטופס</a></p></li>
         <li class="card"><h3>פנייה ישירה</h3>
           <p>לשאלות ולעזרה בהתקנה אפשר לכתוב אל <a href="mailto:shpanier@jce.ac.il" dir="ltr">shpanier@jce.ac.il</a>.</p></li>
       </ul>
 
       <div class="wl" id="waitlist">
-        <h3>רשימת ההמתנה לגרסה בלי התקנה</h3>
-        <p>מי שמשאיר כאן פרטים יקבל מייל כשתהיה גרסה של REINS Edu שלא צריך להתקין.</p>
-        <p class="privacy">הפרטים נאספים רק כדי לשלוח מייל כשהגרסה תהיה מוכנה, וכדי לדעת כמה מרצים צריכים אותה. נשמרים רק השדות שבטופס והתאריך, ו<span class="nobr">כתובת ה-IP</span> לא נשמרת. כדי למחוק את הפרטים, אפשר לכתוב אל <a href="mailto:shpanier@jce.ac.il" dir="ltr">shpanier@jce.ac.il</a>.</p>
+        <h3>רשימת ההמתנה</h3>
+        <p>השאירו כאן פרטים, ונודיע לכם במייל כשיהיה אתר זמין שלא מצריך התקנה.</p>
+        <p class="privacy">הפרטים נאספים רק כדי לשלוח מייל כשהאתר יהיה זמין, וכדי לדעת כמה מרצים צריכים אותה. נשמרים רק השדות שבטופס והתאריך, ו<span class="nobr">כתובת ה-IP</span> לא נשמרת. כדי למחוק את הפרטים, אפשר לכתוב אל <a href="mailto:shpanier@jce.ac.il" dir="ltr">shpanier@jce.ac.il</a>.</p>
         <!-- The one place the Worker's address is set (waitlist/README.md). -->
         <form id="waitlist-form" data-endpoint="https://waitlist.reins-edu.org/api/waitlist"
               data-contact="shpanier@jce.ac.il" method="post" novalidate>
@@ -225,7 +226,7 @@ Talk to me in Hebrew.</pre><button type="button" data-copy data-done="הועתק
           </div>
           <div class="field">
             <label class="check"><input id="wl-consent" name="consent" type="checkbox" required
-                   aria-describedby="wl-consent-err"> אפשר לשלוח לי מייל כשהגרסה בלי ההתקנה תהיה מוכנה.</label>
+                   aria-describedby="wl-consent-err"> אפשר לשלוח לי מייל כשהאתר שלא מצריך התקנה יהיה זמין.</label>
             <p class="err" id="wl-consent-err" hidden></p>
           </div>
           <button class="btn primary" type="submit" disabled>הצטרפות לרשימת ההמתנה</button>
@@ -266,7 +267,7 @@ Talk to me in Hebrew.</pre><button type="button" data-copy data-done="הועתק
   "consent": "בלי האישור הזה לא נוכל לשלוח מייל.",
   "invalid": "יש פרטים שצריך לתקן, והם מסומנים בטופס.",
   "sending": "שולחים את הפרטים…",
-  "done": "תודה, הפרטים נשמרו. כשהגרסה בלי ההתקנה תהיה מוכנה, נשלח מייל.",
+  "done": "תודה, הפרטים נשמרו. נודיע לכם במייל כשהאתר יהיה זמין.",
   "rate": "היו יותר מדי ניסיונות בזמן קצר. אפשר לנסות שוב בעוד דקה.",
   "failure": "הטופס לא נשלח, כנראה בגלל תקלה ברשת או בשרת. אפשר לשלוח את הפרטים במייל אל {email}."
 }</script>
