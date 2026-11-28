@@ -45,6 +45,7 @@ from backend.routes import (
     trace as trace_routes,
     transcript as transcript_routes,
     reports as report_routes,
+    wizard as wizard_routes,
 )
 
 # Silence the noisy per-request access log (polling hits /api/students and
@@ -175,6 +176,7 @@ app.include_router(report_routes.router, prefix="/api")
 app.include_router(broadcast_routes.router, prefix="/api")
 app.include_router(setup_routes.router, prefix="/api")
 app.include_router(notification_routes.router, prefix="/api")
+app.include_router(wizard_routes.router, prefix="/api")
 
 
 @app.get("/healthz")
