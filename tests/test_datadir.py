@@ -21,17 +21,12 @@ def app(tmp_path, monkeypatch):
     return root
 
 
-def _db(path: Path, rows: int = 3, wal: bool = False) -> None:
+def _db(path: Path, rows: int = 3) -> None:
     c = sqlite3.connect(str(path))
-    if wal:
-        c.execute("PRAGMA journal_mode=WAL")
-        c.execute("PRAGMA wal_autocheckpoint=0")
     c.execute("CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, name TEXT)")
     c.executemany("INSERT INTO users (name) VALUES (?)", [(f"u{i}",) for i in range(rows)])
     c.commit()
-    if not wal:
-        c.close()
-    return c if wal else None  # type: ignore[return-value]
+    c.close()
 
 
 def _count(path: Path) -> int:
@@ -71,13 +66,25 @@ def test_an_older_install_is_found_where_it_is_and_then_moved(app):
 
 
 def test_the_write_ahead_log_moves_with_the_database(app):
-    conn = _db(app / "reins.db", rows=5, wal=True)  # still open: the rows are only in -wal
-    try:
-        datadir.migrate()
-    finally:
-        conn.close()
+    """Rows still only in reins.db-wal, as a crash leaves them, move too. (Every
+    connection is closed first: the move runs before the server opens the database,
+    and Windows wouldn't move an open file anyway.)"""
+    keep_log = getattr(sqlite3, "SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE", None)
+    if keep_log is None:
+        pytest.skip("needs Python 3.12's Connection.setconfig")
+    c = sqlite3.connect(str(app / "reins.db"))
+    c.setconfig(keep_log, True)
+    c.execute("PRAGMA journal_mode=WAL")
+    c.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT)")
+    c.executemany("INSERT INTO users (name) VALUES (?)", [(f"u{i}",) for i in range(5)])
+    c.commit()
+    c.close()
+    assert (app / "reins.db-wal").stat().st_size > 0  # the rows are still in the log only
+
+    datadir.migrate()
+
     assert _count(app / "data" / "reins.db") == 5
-    assert not (app / "reins.db-wal").exists()
+    assert not (app / "reins.db-wal").exists() and not (app / "reins.db").exists()
 
 
 def test_the_old_templates_db_path_line_is_not_a_choice(app, monkeypatch):
