@@ -203,7 +203,16 @@ def test_a_lab_that_fails_the_check_twice_is_not_installed(client, th, monkeypat
     assert [c["task"] for c in fake.calls] == ["outline", "build", "repair"]
     assert "sed-lab" not in {e["exercise_id"] for e in exercises.all()}
     assert not (packages.exercises_dir() / "sed-lab").exists()
-    assert not (packages.DATA_DIR / ".wizard" / job["id"]).exists()
+    # The draft is gone; the uploads wait for another try, until the wizard is closed.
+    folder = packages.DATA_DIR / ".wizard" / job["id"]
+    assert not (folder / "package").exists() and (folder / "uploads").is_dir()
+    good = lab(["אחד", "שניים"])
+    good["exercise_id"] = "sed-lab"
+    monkeypatch.setattr(wizard, "call_model", FakeModel(build=good))
+    r = client.post("/api/wizard/build", headers=th, json={"job_id": job["id"], "steps": [{"title": "אחד"}, {"title": "שניים"}]})
+    assert r.status_code == 200, r.text
+    assert _wait(client, th, job["id"])["state"] == "done" and exercises.get("sed-lab")
+    assert not folder.exists()
 
 
 def test_a_model_error_is_reported_with_its_code(client, th, monkeypatch):

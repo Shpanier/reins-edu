@@ -389,16 +389,18 @@ async def _build(job: Job) -> None:
         pkg, problems = normalize(raw, job.outline, o, keep_id=pkg["exercise_id"])
         folder, check = _write_and_check(job, pkg)
         repaired = True
+    # A lab that can't be installed: the draft goes, the uploads stay (another
+    # build may work), until the lecturer closes the wizard or an hour passes.
     if not check["ok"]:
         job.fail("invalid_package", "The lab didn't pass the check, even after the model fixed it once.",
                  check["errors"])
-        _drop_files(job)
+        shutil.rmtree(folder.parent, ignore_errors=True)
         return
     job.touch("install")
     installed = packages.install_folder(folder, replace=False)
     if not installed["ok"]:
         job.fail("invalid_package", "The lab couldn't be installed.", installed["errors"])
-        _drop_files(job)
+        shutil.rmtree(folder.parent, ignore_errors=True)
         return
     ex = exercises.reload_package(installed["summary"]["exercise_id"])
     steps = ex.get("steps") or []
