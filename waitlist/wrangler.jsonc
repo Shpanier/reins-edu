@@ -9,10 +9,10 @@
   // what production runs. Move it forward together with wrangler, then run the smoke test.
   "compatibility_date": "2026-11-20",
 
-  // Answers at https://waitlist.reins-edu.org (a Workers Custom Domain: Cloudflare keeps its DNS
-  // record and certificate). The workers.dev address stays on until the page uses the new one.
+  // Answers only at https://waitlist.reins-edu.org (a Workers Custom Domain: Cloudflare keeps its
+  // DNS record and certificate). The workers.dev address is off.
   "routes": [{ "pattern": "waitlist.reins-edu.org", "custom_domain": true }],
-  "workers_dev": true,
+  "workers_dev": false,
   "preview_urls": false,
 
   "d1_databases": [
