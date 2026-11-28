@@ -277,6 +277,44 @@ export async function createFirstTeacher(name: string, username: string, passwor
   return r.json() as Promise<LoginResult>;
 }
 
+/** New versions (backend/updates.py). */
+export interface UpdateStatus {
+  current: string;
+  enabled: boolean;
+  checked_at: number | null;
+  error: string | null;
+  latest: { version: string; date: string; security: boolean; notes: { en?: string[]; he?: string[] } } | null;
+  available: boolean;
+  can_apply: boolean;
+  why_not: "git" | "launcher" | null;
+  busy: boolean;
+  last: { state: "staged" | "applied" | "ok" | "rolled-back" | "failed"; from: string; to: string; at: number;
+          error?: string | null } | null;
+}
+/** Why "Update now" was refused: the server's reason, and its details. */
+export type UpdateRefusal = { reason: string; message: string; messages?: number; minutes?: number };
+
+/** "Update now". A refusal comes back as a value, not an error, so the banner can
+ *  ask the lecturer (a class going on) or say why. */
+export async function applyUpdate(force: boolean): Promise<{ ok: true; to: string } | { ok: false; refusal: UpdateRefusal }> {
+  const token = auth.get();
+  let r: Response;
+  try {
+    r = await fetch("/api/updates/apply", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify({ force }),
+    });
+  } catch {
+    throw new ApiError("The server can't be reached.", 0, true);
+  }
+  const body = await r.json().catch(() => ({}));
+  if (r.ok) return { ok: true, to: body.to };
+  const d = body?.detail;
+  if (d && typeof d === "object" && !Array.isArray(d)) return { ok: false, refusal: d as UpdateRefusal };
+  throw new ApiError(typeof d === "string" ? d : `${r.status} ${r.statusText}`, r.status);
+}
+
 export const api = {
   activeExercise: () => j<ActiveExercise>("/api/exercises/active"),
   exercises: () => j<ExerciseSummary[]>("/api/exercises"),
@@ -370,6 +408,8 @@ export const api = {
       body: JSON.stringify({ session_id: sessionId, bodies, source }),
     }),
   getReviewMode: () => j<{ enabled: boolean }>("/api/review_mode"),
+  updates: () => j<UpdateStatus>("/api/updates"),
+  checkUpdates: () => j<UpdateStatus>("/api/updates/check", { method: "POST" }),
   setReviewMode: (enabled: boolean) =>
     j<{ enabled: boolean }>("/api/review_mode", {
       method: "POST",

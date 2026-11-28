@@ -41,6 +41,7 @@ jobs:
           REINS_ENV_FILE: ${{ runner.temp }}/ci.env
           DB_PATH: ${{ runner.temp }}/ci.db
           REINS_DATA_DIR: ${{ runner.temp }}/ci-data
+          REINS_UPDATE_CHECK: "off"
         run: |
           # The environment's own Python, not `uv run`: a uv process left running
           # holds uv's cache lock, and the setup-uv cleanup step then fails.
@@ -70,6 +71,7 @@ jobs:
     env:
       REINS_REPO: https://github.com/${{ github.repository }}
       REINS_BRANCH: ${{ github.ref_name }}
+      REINS_UPDATE_CHECK: "off"
       SCRIPTS: https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}
     steps:
       - uses: actions/checkout@v4
@@ -131,6 +133,26 @@ jobs:
         env:
           REINS_DIR: ${{ runner.temp }}\REINS Edu שיעור
         run: call "%REINS_DIR%\start.bat" --no-browser --port 8012 < NUL
+
+  update:
+    # "Update now" from end to end: a copy of this commit installed the way a
+    # release is, updated to a newer release, then a broken release that must be
+    # rolled back, then a file with a wrong fingerprint that must be refused.
+    name: Update (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install, update, roll back
+        shell: bash
+        run: |
+          py=python3; command -v python3 >/dev/null 2>&1 || py=python
+          "$py" .github/update_smoke.py "$RUNNER_TEMP/update-test"
 
   dashboard:
     name: Dashboard
