@@ -15,6 +15,7 @@ import {
   Button, Check, EmptyState, Loading, Notice, Select, Spinner, Switch, Textarea, Time, useConfirm, useToast,
 } from "./ui";
 import { textDir } from "../lib/textDir";
+import { SolutionView } from "./ExerciseFormModal";
 import { AnsweredRecently } from "./AnsweredRecently";
 
 const LEVELS: AnswerLevel[] = ["nudge", "normal", "more", "direct"];
@@ -518,6 +519,8 @@ export function ReviewQueue({ exerciseId, onViewChat, others = [], onOpenOther, 
               </Button>
             )}
           </div>
+          {/* The step's guided solution, for you only (the drafts never see it). */}
+          {r.solution && <SolutionView solution={r.solution} />}
           {r.before.entries.length > 0 ? (
             <div>
               <div className="vc-review-before__title">{t("reviewBefore")}</div>

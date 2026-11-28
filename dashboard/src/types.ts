@@ -509,6 +509,8 @@ export interface PendingReview {
   translated_to: Lang | null;
   /** The step the student is on (null for a lab without steps). */
   step: ReviewStep | null;
+  /** That step's guided solution (teacher.yaml), when the lab has one. */
+  solution?: StepSolution | null;
   /** The chat just before the question. */
   before: ReviewBefore;
 }

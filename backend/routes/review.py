@@ -538,6 +538,12 @@ def _item(r) -> dict:
         ex = None
     session = {"id": r["session_id"], "exercise": r["exercise_id"], "course_id": r["course_id"]}
     item["step"] = whereabouts.step_of(session, ex)
+    # The guided solution of that step (teacher.yaml), for the lecturer's eyes:
+    # this queue is the lecturer's; the drafting model never gets it.
+    lab = (ex or {}).get("steps") or []
+    shown = item["step"]["n"] if item["step"] else 0
+    sol = lab[shown - 1].get("solution") if 1 <= shown <= len(lab) else None
+    item["solution"] = sol if isinstance(sol, dict) else None
     item["before"] = whereabouts.before(r["session_id"], ex, r["question"], r["created_at"])
     if not item["answers"] and not item["drafting"]:
         # A question from before answers had rows of their own: its four columns.

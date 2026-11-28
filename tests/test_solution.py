@@ -261,3 +261,22 @@ def test_the_solution_never_reaches_students_their_chat_or_the_tutor(client):
     # Nothing of the package but files/ is served.
     for name in ("teacher.yaml", "exercise.yaml", "source.md", f"{LAB}.zip"):
         assert client.get(f"/api/files/{name}").status_code == 404
+
+
+def test_the_review_queue_shows_the_lecturer_the_steps_solution(client):
+    """Next to a student's question in "Waiting for you", the lecturer sees the
+    solution of the step the student is on; a student can't read that queue."""
+    exercises.set_active(LAB)
+    h = _student(client, "SOL-S2")
+    sid = client.post("/api/sessions", json={"exercise_id": LAB}, headers=h).json()["session_id"]
+    with db.conn() as c:
+        rid = c.execute("INSERT INTO pending_reviews (session_id, question, variant_nudge, variant_normal, "
+                        "variant_more) VALUES (?, 'how do I sum?', '', '', '')", (sid,)).lastrowid
+    try:
+        items = client.get("/api/reviews/pending", headers=_th(client)).json()
+        item = next(i for i in items if i["id"] == rid)
+        assert item["step"]["n"] == 1 and item["solution"]["say_in_class"] == f"{MARK} say 1"
+        assert client.get("/api/reviews/pending", headers=h).status_code == 403
+    finally:
+        with db.conn() as c:
+            c.execute("DELETE FROM pending_reviews WHERE id = ?", (rid,))
