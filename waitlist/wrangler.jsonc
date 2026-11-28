@@ -17,8 +17,9 @@
     {
       "binding": "DB",
       "database_name": "reins-waitlist",
-      // REPLACE-ME: paste the database_id that `npx wrangler d1 create reins-waitlist` prints.
-      "database_id": "REPLACE-ME-WITH-THE-ID-FROM-wrangler-d1-create",
+      // From `npx wrangler d1 create reins-waitlist` (28.11.2026). Not a secret: it works
+      // only with the account's own login.
+      "database_id": "bbb0c46d-e137-4e98-b413-42320324b2a6",
       "migrations_dir": "migrations"
     }
   ],
