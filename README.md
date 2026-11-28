@@ -71,7 +71,7 @@ computer won't go to sleep while it runs. The dashboard is at
    - **Google Gemini**: <https://aistudio.google.com/apikey>
 
    The key is checked with the provider before it is saved, and it is stored
-   only on your computer, in the file `.env` in the REINS Edu folder. You pay the
+   only on your computer, in `data/settings.env` in the REINS Edu folder. You pay the
    provider for what your class uses. You can change it any time in
    **Settings** (the status button at the top of the dashboard).
 
@@ -116,12 +116,15 @@ written directly in the dashboard (*Exercises → New exercise*).
 
 ## Update, back up, move
 
-- **Update**: run the install line again (or download the new ZIP over the old
-  folder). Your settings, database and exercises are kept.
-- **Back up or move to another computer**: copy three things from the
-  REINS Edu folder: `.env` (settings and API key), `reins.db` (accounts,
-  courses and every conversation) and `data/` (your exercises). *Settings*
-  shows where they are.
+- **Update**: when a new version is out, the dashboard says so at the top, with
+  **Update now**. REINS Edu backs up your data, installs the new version and
+  restarts by itself; if the new version doesn't start, the previous one comes
+  back. Running the install line again also updates. An install from before
+  version 1.1 has no button yet: run the install line once.
+- **Back up or move to another computer**: copy the `data` folder inside the
+  REINS Edu folder. Everything that is yours is there: `settings.env` (settings
+  and API key), `reins.db` (accounts, courses and every conversation) and
+  `exercises/` (your labs). Updates never touch it. *Settings* shows where it is.
 
 ## Trouble?
 

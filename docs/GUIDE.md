@@ -282,7 +282,7 @@ Everything here is in the dashboard's **Courses & students** tab.
 - **More than one lecturer** can sign in to the same REINS Edu: add them with
   `uv run python scripts/add_students.py --teachers "Name"` in a terminal.
   Lecturer accounts work only in a browser on the computer that runs REINS Edu
-  (`TEACHER_LOCAL_ONLY` in `.env`).
+  (`TEACHER_LOCAL_ONLY` in `data/settings.env`).
 
 ## Class-paced labs
 
@@ -462,8 +462,8 @@ students** (top of the dashboard) shows it as text and as a QR code.
 | How | When | What to do |
 |---|---|---|
 | **Quick public link** (Cloudflare) | The default: any class, any network | *Share with students → Create a public link*. The first time, the dashboard downloads `cloudflared` (or install it yourself: `brew install cloudflared`, `winget install --id Cloudflare.cloudflared`). The address is new every time, so share it at the start of each class. |
-| **A fixed address** (ngrok) | The same link all semester | Install ngrok, sign in once (`ngrok config add-authtoken <token>`), claim your free static domain at <https://dashboard.ngrok.com>, and put it in `.env` as `NGROK_DOMAIN=your-name.ngrok-free.app`. *Create a public link* then uses it. The free plan has a monthly request limit that a large class can reach. |
-| **Your own address** | A college server, your own domain or Cloudflare tunnel | Run REINS Edu there (or point your tunnel at port 8010) and set `STUDENT_URL=https://…/chat/` in `.env`: the dashboard shows it as the students' link. On a server, also set `TEACHER_LOCAL_ONLY=false` so you can reach the dashboard. |
+| **A fixed address** (ngrok) | The same link all semester | Install ngrok, sign in once (`ngrok config add-authtoken <token>`), claim your free static domain at <https://dashboard.ngrok.com>, and put it in `data/settings.env` as `NGROK_DOMAIN=your-name.ngrok-free.app`. *Create a public link* then uses it. The free plan has a monthly request limit that a large class can reach. |
+| **Your own address** | A college server, your own domain or Cloudflare tunnel | Run REINS Edu there (or point your tunnel at port 8010) and set `STUDENT_URL=https://…/chat/` in `data/settings.env`: the dashboard shows it as the students' link. On a server, also set `TEACHER_LOCAL_ONLY=false` so you can reach the dashboard. |
 | **Same Wi-Fi only** | A lab room without internet access to your computer | Start with `--lan` (`./start.sh --lan`, `start.bat --lan`). *Share with students* shows the address under "Same Wi-Fi". Your firewall may ask to allow incoming connections. |
 
 Keep the computer on, awake and online while students work: they are
@@ -515,8 +515,37 @@ Turn each one on in that section of *Settings*:
   computer (`TEACHER_LOCAL_ONLY`).
 - The IDE plugin still signs in with the username and password.
 
-The mail server's password and the Google client secret are kept in `.env`
-like the API key; the dashboard never shows them again.
+The mail server's password and the Google client secret are kept in
+`data/settings.env` like the API key; the dashboard never shows them again.
+
+## Updates and your data
+
+Everything that belongs to you is in one folder, `data/` inside the REINS Edu
+folder: `settings.env` (the settings and API keys), `reins.db` (accounts,
+courses, every conversation and grade), `exercises/` (your labs), `backups/`
+and `updates/`. The program never writes anywhere else, so copying `data/`
+backs up everything, and an update can replace the program without touching
+your work. `REINS_DATA_DIR` puts the folder somewhere else. An install from
+before 1.1 kept `.env` and `reins.db` next to the program: the first start of
+1.1 moves them into `data/`, with a copy in `data/backups/` first.
+
+When a new version is out, a strip at the top of the dashboard says so, with
+the version's notes and three buttons:
+
+- **Update now**: REINS Edu checks that no class is going on (no student wrote
+  in the last 10 minutes; if one did, it asks first), backs up the database and
+  the settings to `data/backups/`, downloads the new version, checks its
+  SHA-256 fingerprint, and restarts as the new version. Students are
+  disconnected for a minute or two. If the new version fails to start, the
+  previous one comes back by itself and the dashboard says so.
+- **After class** hides the strip for three hours; **Not now** until the next
+  version. A security update comes back after a day.
+
+*Settings → Check for updates* asks GitHub at once instead of waiting for the
+daily check. The button works when REINS Edu was started with `start.sh`,
+`start.command` or `start.bat` (they run `backend/launcher.py`, which restarts
+the server after an update). A copy run from a git worktree is updated with
+`git pull` instead. Running the install line again also updates.
 
 ## Privacy
 
@@ -524,8 +553,14 @@ REINS Edu is used with students, so it keeps as little as possible outside the
 lecturer's computer.
 
 - **Where data is kept.** Accounts, courses, every conversation, quiz answers
-  and grades are in `reins.db`, and exercises in `data/`, both in the
-  REINS Edu folder on your computer. Nothing is sent to the REINS Edu authors.
+  and grades are in `reins.db`, and your labs in `exercises/`, both in the data
+  folder (`data/` in the REINS Edu folder) on your computer. Nothing is sent to
+  the REINS Edu authors.
+- **The check for new versions** downloads a small file (`version.json`) from
+  GitHub at most once a day. Nothing is sent with it; GitHub sees your IP
+  address, as with any download, and counts the downloads, which is the only
+  number the authors see. `REINS_UPDATE_CHECK=off` in `data/settings.env`
+  turns it off.
 - **The LLM provider** you chose (Anthropic or Google) receives what the tutor
   needs to answer: the student's messages, the conversation so far, the lab's
   text and your tutor notes. Its own terms apply; tell your students which
@@ -539,8 +574,8 @@ lecturer's computer.
   sign-in by email, the codes go through the mail server you set; with Google
   sign-in, Google learns that the student signed in to your server, and
   REINS Edu receives only the verified email address (and keeps nothing new).
-- **The API key** is in `.env` on your computer, readable only by your user
-  account. The dashboard never shows it again after it is saved.
+- **The API key** is in `data/settings.env` on your computer, readable only by
+  your user account. The dashboard never shows it again after it is saved.
 - **Teacher-only content** (expected answers, output checks, model answers to
   quiz questions, in `teacher.yaml`) is never sent to students or to the tutor.
 

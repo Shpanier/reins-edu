@@ -59,9 +59,13 @@ Hebrew out right to left).
 
 ```
 backend/            FastAPI server
-  cli.py            the `reins` command the start scripts run
+  launcher.py       what the start scripts run: the server, again after an update
+  cli.py            the `reins` command: one server on one port
   main.py           the app: routes, the chat mount, the dashboard
-  settings.py       .env read and written by the dashboard's Settings
+  datadir.py        where the lecturer's files live (data/), and the move from before 1.1
+  settings.py       data/settings.env, read and written by the dashboard's Settings
+  updates.py        new versions: the daily check and "Update now"
+  updater.py        swapping the program's files for a release, and rolling back
   names.py          the project's name in settings, headers and file names
   tunnel.py         the students' link: cloudflared / ngrok
   routes/           the API (setup.py: first run, settings, sharing)
@@ -80,9 +84,15 @@ tests/
 
 ## Settings
 
-All settings are in `.env` (see `.env.example`, which documents each one). The
-dashboard writes the provider, the API key and the chat language there; the
-running server picks those up at once. Anything else needs a restart.
+All settings are in `data/settings.env`, which the first start creates from
+`.env.example` (it documents each one). The dashboard writes the provider, the
+API key and the chat language there; the running server picks those up at once.
+Anything else needs a restart. `backend/datadir.py` decides where the settings,
+the database and the data folder are (`REINS_ENV_FILE`, `DB_PATH` and
+`REINS_DATA_DIR` override it); tests point all three at a temporary folder. A
+copy that has a private folder next to it (`../ReinsPrivateData`, the layout
+before 1.1) keeps its `.env` and database next to its code, so several worktrees
+can share one folder of labs without sharing settings.
 
 Settings named `REINS_…`, the `X-Reins-…` headers and the default names of the
 database and the private folder are read through `backend/names.py`. It also
@@ -119,5 +129,21 @@ terminal log, submissions) once a plugin was used with this server, or with
 1. `cd dashboard && npm run build`, and commit `backend/web/`.
 2. After changing dependencies in `pyproject.toml`: `uv lock`, then
    `uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements.txt`.
-3. The CI workflow (`.github/workflows/ci.yml`) runs the tests and a start-up
-   check on Linux, macOS and Windows.
+3. The CI workflow (`.github/workflows/ci.yml`) runs the tests, a start-up
+   check and an install on Linux, macOS and Windows, and `.github/update_smoke.py`:
+   a copy installed the way a release is, updated, rolled back from a broken
+   release, and refusing a file with a wrong fingerprint.
+4. Raise the version in `VERSION` and add its section to `CHANGELOG.md`, with
+   `- [en] ...` and `- [he] ...` lines (they become the dashboard's update
+   notes) and `Security: yes` for a security update. Merge to `main`.
+5. Tag it: `git tag v1.1.1 && git push origin v1.1.1`. The release workflow
+   (`.github/workflows/release.yml`) checks that the tag matches `VERSION`, runs
+   the tests, and publishes `reins-edu.tar.gz` and `reins-edu.zip` (each with a
+   `.sha256` file) and `version.json` on GitHub Releases. The install lines
+   install the latest release, and every dashboard sees it within a day.
+
+How many copies are in use: GitHub counts downloads of each release file
+(`gh api repos/Shpanier/reins-edu/releases --jq '.[] | {tag_name, assets: [.assets[] | {name, download_count}]}'`).
+`reins-edu.tar.gz` and `.zip` count new installs and updates together;
+`version.json` is fetched at most once a day by each running copy, so its daily
+growth is about the number of active copies. CI sets `REINS_UPDATE_CHECK=off`.
