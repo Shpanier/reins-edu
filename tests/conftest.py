@@ -14,3 +14,6 @@ os.environ["REINS_DATA_DIR"] = str(_DATA)
 
 # The settings page writes the API key to .env: tests get a throwaway file.
 os.environ["REINS_ENV_FILE"] = str(_DATA.parent / "test.env")
+
+# No test asks GitHub for new versions (tests/test_updates.py turns it on where needed).
+os.environ["REINS_UPDATE_CHECK"] = "off"

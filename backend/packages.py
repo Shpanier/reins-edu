@@ -1,5 +1,5 @@
-"""Exercise packages: one folder per exercise, in the lecturer's private data
-folder (REINS_DATA_DIR, default ../ReinsPrivateData next to the code). The
+"""Exercise packages: one folder per exercise, in the lecturer's data folder
+(backend/datadir.py: REINS_DATA_DIR, ../ReinsPrivateData, or data/). The
 folder is the source of truth: the server loads it, the dashboard writes its
 edits back into it, and nothing in it goes to git.
 
@@ -32,19 +32,12 @@ from typing import Any, Optional
 
 import yaml
 
-from backend import bank, names, portability, terminal, textutil
+from backend import bank, datadir, portability, terminal, textutil
 
 logger = logging.getLogger(__name__)
 
 _REPO = Path(__file__).resolve().parent.parent
-def _default_data_dir() -> Path:
-    """A lecturer who already keeps the private folder next to the code
-    (../ReinsPrivateData) stays with it. A new install keeps its data in
-    data/, inside the folder and never in git."""
-    return names.private_dir(_REPO.parent) or _REPO / "data"
-
-
-DATA_DIR = Path(names.env("DATA_DIR") or _default_data_dir()).expanduser()
+DATA_DIR = datadir.data_dir()
 
 EXERCISE_FILE = "exercise.yaml"
 TEACHER_FILE = "teacher.yaml"

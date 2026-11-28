@@ -22,10 +22,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-# The same settings as the server (DB_PATH in .env), wherever this is run from.
+# The same settings as the server (data/settings.env), wherever this is run from.
 from dotenv import load_dotenv  # noqa: E402
 
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+from backend import datadir  # noqa: E402
+
+load_dotenv(datadir.env_file())
 
 from backend import courses, db, roster  # noqa: E402
 from backend.roster import generate_code  # noqa: E402

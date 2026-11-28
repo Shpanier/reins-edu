@@ -1,7 +1,9 @@
 """CI: a REINS Edu that was just installed, used the way a new lecturer and a
 student would. Waits for the server, then: the dashboard and the chat answer, the
-first lecturer account, the sample exercise uploaded as a zip (Hebrew included),
-a course with a student from a Hebrew CSV, and that student signing in to the chat.
+first lecturer account, the sample exercise installed from its folder (Hebrew
+included), a course with a student from a Hebrew CSV, and that student signing in
+to the chat. Last, in a git checkout: the program's folder holds nothing new, since
+everything the lecturer owns goes to the data folder.
 
     python .github/smoke.py http://127.0.0.1:8010 <the REINS Edu folder> [seconds to wait]
 
@@ -9,14 +11,13 @@ Standard library only, so any Python runs it.
 """
 import base64
 import http.cookiejar
-import io
 import json
+import subprocess
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import zipfile
 from pathlib import Path
 
 BASE = sys.argv[1].rstrip("/")
@@ -86,15 +87,9 @@ if not check("the first lecturer account", status in (200, 201) and bool(r.get("
     sys.exit(1)
 token = r["token"]
 
-buf = io.BytesIO()
 lab = ROOT / "examples" / "first-lab"
-with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-    for f in sorted(lab.rglob("*")):
-        if f.is_file():
-            z.write(f, Path("first-lab") / f.relative_to(lab))
-status, r = call("POST", "/api/exercises/import",
-                 {"zip_base64": base64.b64encode(buf.getvalue()).decode(), "replace": True}, token)
-check("the sample exercise uploads as a zip", status == 200 and r.get("ok"), r)
+status, r = call("POST", "/api/exercises/install", {"path": str(lab.resolve()), "replace": True}, token)
+check("the sample exercise installs from its folder", status == 200 and r.get("ok"), r)
 status, r = call("GET", "/api/exercises", token=token)
 items = r if isinstance(r, list) else r.get("exercises", []) if isinstance(r, dict) else []
 lab_ex = next((e for e in items if e.get("exercise_id") == "first-lab"), {})
@@ -120,6 +115,14 @@ if code:
           and r.get("identifier") == code.lower(), r)
     status, r = call("POST", "/chat/login", form={"username": code, "password": "wrong"})
     check("a wrong password is refused", status in (401, 403), status)
+
+if (ROOT / ".git").exists():
+    out = subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain", "--ignored", "--untracked-files=all"],
+                         capture_output=True, text=True, encoding="utf-8").stdout
+    allowed = (".venv/", "data/", ".pytest_cache/", ".files/", ".chainlit/translations/", "pytest.log", "server.log")
+    stray = [line[3:] for line in out.splitlines()
+             if not line[3:].startswith(allowed) and "__pycache__/" not in line and not line.endswith(".pyc")]
+    check("nothing of the lecturer's in the program's folder (it is all in data/)", not stray, stray[:10])
 
 print("FAILED: " + ", ".join(failed) if failed else "all smoke checks passed")
 sys.exit(1 if failed else 0)

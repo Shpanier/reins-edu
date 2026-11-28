@@ -1,4 +1,4 @@
-"""The server's own settings, kept in one file: `.env` at the top of the folder.
+"""The server's own settings, kept in one file: data/settings.env (backend/datadir.py).
 
 The dashboard's setup page writes here (the LLM provider and its API key, the
 language of the student chat), so a lecturer never has to open the file. A
@@ -15,10 +15,13 @@ from typing import Any, Optional
 
 import httpx
 
-from backend import names
+from backend import datadir, names
 
 ROOT = Path(__file__).resolve().parent.parent
-VERSION = "1.0.0"
+# The version of this copy of REINS Edu: the VERSION file, which a release tag
+# must match (.github/workflows/release.yml). The dashboard compares it with the
+# latest release (backend/updates.py).
+VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
 
 PROVIDERS: dict[str, dict[str, str]] = {
     "anthropic": {
@@ -41,7 +44,7 @@ CHAT_LANGUAGES = ("auto", "he", "en")
 
 
 def env_file() -> Path:
-    return Path(names.env("ENV_FILE") or (ROOT / ".env"))
+    return datadir.env_file()
 
 
 _LINE = re.compile(r"^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")

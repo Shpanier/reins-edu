@@ -1,0 +1,44 @@
+# A release: push a tag that matches the VERSION file, e.g.
+#
+#   git tag v1.1.1 && git push origin v1.1.1
+#
+# The tests run once more, then the release files go up to GitHub Releases:
+# reins-edu.tar.gz and reins-edu.zip (with .sha256 files) for the install lines,
+# and version.json, which every dashboard reads at most once a day to offer
+# "Update now" (backend/updates.py). The notes come from CHANGELOG.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag matches VERSION
+        run: |
+          v="$(cat VERSION)"
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "::error::The tag $GITHUB_REF_NAME doesn't match VERSION ($v)."; exit 1; }
+          grep -q "^## $v\b" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section for $v."; exit 1; }
+      - uses: astral-sh/setup-uv@v6
+      - name: Tests
+        run: |
+          uv sync --frozen
+          uv run --frozen pytest -q
+        env:
+          REINS_UPDATE_CHECK: "off"
+      - name: Release files and version.json
+        run: python3 .github/release.py --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --out dist
+      - name: Publish on GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --title "REINS Edu $(cat VERSION)" --notes-file dist/notes.md \
+            dist/reins-edu.tar.gz dist/reins-edu.tar.gz.sha256 dist/reins-edu.zip dist/reins-edu.zip.sha256 \
+            dist/version.json

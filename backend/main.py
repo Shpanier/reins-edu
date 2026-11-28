@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -8,16 +9,16 @@ from pathlib import Path
 # to be in os.environ first or those constants freeze to their defaults.
 from dotenv import load_dotenv
 
-from backend import names  # reads nothing at import time
+from backend import datadir  # reads nothing at import time
 
-load_dotenv(names.env("ENV_FILE") or Path(__file__).resolve().parent.parent / ".env")
+load_dotenv(datadir.env_file())
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import db, deps, exercises, settings, tunnel
+from backend import db, deps, exercises, settings, tunnel, updater, updates
 from backend.routes import (
     ask,
     broadcast as broadcast_routes,
@@ -45,6 +46,7 @@ from backend.routes import (
     trace as trace_routes,
     transcript as transcript_routes,
     reports as report_routes,
+    updates as update_routes,
 )
 
 # Silence the noisy per-request access log (polling hits /api/students and
@@ -75,7 +77,11 @@ async def lifespan(app: FastAPI):
     exercises.load_from_db()
     print(f"[startup] loaded {len(loaded)} exercise(s): {list(loaded)}")
     _banner()
+    updater.mark_ok()  # the first start of a new version got this far: keep it
+    checker = asyncio.create_task(updates.keep_checking()) if updates.enabled() else None
     yield
+    if checker:
+        checker.cancel()
     tunnel.stop()
 
 
@@ -175,6 +181,7 @@ app.include_router(report_routes.router, prefix="/api")
 app.include_router(broadcast_routes.router, prefix="/api")
 app.include_router(setup_routes.router, prefix="/api")
 app.include_router(notification_routes.router, prefix="/api")
+app.include_router(update_routes.router, prefix="/api")
 
 
 @app.get("/healthz")

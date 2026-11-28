@@ -15,7 +15,11 @@ import httpx
 from chainlit.session import WebsocketSession
 from dotenv import load_dotenv
 
-load_dotenv()
+try:  # mounted by the REINS Edu server, whose folder is on sys.path
+    from backend import datadir
+    load_dotenv(datadir.env_file())
+except ImportError:  # run on its own: the old way, a .env in the current folder
+    load_dotenv()
 
 # The chat's own lines, in Hebrew and English (this folder isn't a package:
 # Chainlit loads this file by its path).
