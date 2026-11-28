@@ -187,3 +187,4 @@ def test_pdf_text_fallback():
     text, pages = doc_text.pdf_text(make_pdf("Squares of one to five"))
     assert pages == 1 and "## Page 1" in text and "Squares of one to five" in text
     assert doc_text.pdf_text(b"%PDF-1.4 broken") == (None, None)
+    assert doc_text.pdf_pages(make_pdf()) == 1 and doc_text.pdf_pages(b"%PDF-1.4 broken") is None

@@ -284,6 +284,10 @@ def test_upload_limits(client, th, monkeypatch):
     assert _upload(client, th, idea="x", options={**OPTIONS, "steps": "7"}).status_code == 422
     assert _upload(client, th, idea="x", options={**OPTIONS, "provider": "gemini"}).status_code == 422
     assert _upload(client, th, idea="x", options={**OPTIONS, "model": "../../etc"}).status_code == 422
+    # More text than one request may carry.
+    monkeypatch.setattr(wizard, "TEXT_BUDGET", 100)
+    r = _upload(client, th, [DOCX])
+    assert r.status_code == 422 and "characters of text" in r.json()["detail"]
     # Nothing was left behind by the refused uploads.
     root = packages.DATA_DIR / ".wizard"
     assert not any((p / "uploads" / "notes.txt").exists() for p in root.iterdir()) if root.is_dir() else True

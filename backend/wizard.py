@@ -230,8 +230,9 @@ def _safe_name(name: str, taken: set[str]) -> str:
 
 
 def start_outline(owner: int, files: list[tuple[str, bytes]], idea: str, options: Options) -> Job:
-    """Check the uploads, keep them in the job's folder, read their text, and
-    ask the model for the steps in the background."""
+    """Check the uploads, keep them in the job's folder and read their text
+    (slow for a large PDF: the route runs this in a worker thread). launch()
+    then asks the model for the steps in the background."""
     sweep()
     idea = (idea or "").strip()
     if not files and not idea:
@@ -243,7 +244,6 @@ def start_outline(owner: int, files: list[tuple[str, bytes]], idea: str, options
     uploads = job.folder / "uploads"
     uploads.mkdir(parents=True, exist_ok=True)
     taken: set[str] = set()
-    total = 0
     try:
         for name, data in files:
             if len(data) > doc_text.MAX_BYTES:
@@ -251,27 +251,29 @@ def start_outline(owner: int, files: list[tuple[str, bytes]], idea: str, options
             kind = doc_text.kind_of(name, data)
             if kind is None:
                 raise WizardError(f"{name} isn't a Word (.docx), PowerPoint (.pptx) or PDF file.")
-            try:
-                read = doc_text.extract(name, data)
-            except doc_text.DocumentError as e:
-                raise WizardError(f"{name} can't be read: {e}.")
+            if kind == "pdf":  # its text is read later, only if it can't go as it is
+                read = {"text": None, "pages": doc_text.pdf_pages(data)}
+            else:
+                try:
+                    read = doc_text.extract(name, data)
+                except doc_text.DocumentError as e:
+                    raise WizardError(f"{name} can't be read: {e}.")
             stored = uploads / _safe_name(name, taken)
             stored.write_bytes(data)
             text = read["text"] or ""
-            if kind != "pdf":
-                total += len(text)
             job.files.append({"name": name, "kind": kind, "size": len(data), "pages": read["pages"],
                               "chars": len(text), "text": text, "stored": str(stored), "as": "text"})
-        if total + len(idea) > TEXT_BUDGET:
-            raise WizardError(f"The files hold {total:,} characters of text; the wizard reads at most "
-                              f"{TEXT_BUDGET:,} in one go. Upload fewer or shorter files.")
         _plan_pdfs(job)
     except WizardError:
         _drop_files(job)
         raise
     _JOBS[job.id] = job
-    job.task = asyncio.get_running_loop().create_task(_run(job, "outline"))
     return job
+
+
+def launch(job: Job, task: str = "outline") -> None:
+    """Run a stage in the background, on the server's event loop."""
+    job.task = asyncio.get_running_loop().create_task(_run(job, task))
 
 
 def start_build(job: Job, steps: list[dict[str, str]], options: Optional[Options] = None) -> Job:
@@ -298,7 +300,7 @@ def start_build(job: Job, steps: list[dict[str, str]], options: Optional[Options
     job.outline = {**job.outline, "steps": clean}
     job.state, job.error, job.result = "running", None, None
     job.touch("build")
-    job.task = asyncio.get_running_loop().create_task(_run(job, "build"))
+    launch(job, "build")
     return job
 
 
@@ -324,11 +326,18 @@ def _plan_pdfs(job: Job) -> None:
             f["as"] = "pdf"
             used_bytes += f["size"]
             used_pages += f["pages"] or 0
-        elif f["text"]:
-            f["as"] = "text"
-        else:
+            continue
+        if not f["text"]:
+            f["text"] = doc_text.pdf_text(Path(f["stored"]).read_bytes())[0] or ""
+            f["chars"] = len(f["text"])
+        if not f["text"]:
             raise WizardError(f"{f['name']} is too large to send to the model with the other files, and its text "
                               "can't be read here. Upload it alone, or as a Word file.")
+        f["as"] = "text"
+    total = sum(len(f["text"]) for f in job.files if f["as"] == "text") + len(job.idea)
+    if total > TEXT_BUDGET:
+        raise WizardError(f"The files hold {total:,} characters of text; the wizard reads at most "
+                          f"{TEXT_BUDGET:,} in one go. Upload fewer or shorter files.")
 
 
 async def _run(job: Job, task: str) -> None:
@@ -378,7 +387,9 @@ async def _build(job: Job) -> None:
     raw = await asyncio.wait_for(
         call_model("build", o.provider, o.model, system_prompt(o), parts, BUILD_SCHEMA), JOB_TIMEOUT)
     pkg, problems = normalize(raw, job.outline, o)
-    folder, check = _write_and_check(job, pkg)
+    # Writing (with copies of the uploads) and checking happen in a worker
+    # thread, so the server keeps answering the class meanwhile.
+    folder, check = await asyncio.to_thread(_write_and_check, job, pkg)
     repaired = False
     if problems or not check["ok"]:
         job.touch("repair")
@@ -387,7 +398,7 @@ async def _build(job: Job) -> None:
         raw = await asyncio.wait_for(
             call_model("repair", o.provider, o.model, system_prompt(o), repair, BUILD_SCHEMA), JOB_TIMEOUT)
         pkg, problems = normalize(raw, job.outline, o, keep_id=pkg["exercise_id"])
-        folder, check = _write_and_check(job, pkg)
+        folder, check = await asyncio.to_thread(_write_and_check, job, pkg)
         repaired = True
     # A lab that can't be installed: the draft goes, the uploads stay (another
     # build may work), until the lecturer closes the wizard or an hour passes.
@@ -397,7 +408,7 @@ async def _build(job: Job) -> None:
         shutil.rmtree(folder.parent, ignore_errors=True)
         return
     job.touch("install")
-    installed = packages.install_folder(folder, replace=False)
+    installed = await asyncio.to_thread(packages.install_folder, folder, False)
     if not installed["ok"]:
         job.fail("invalid_package", "The lab couldn't be installed.", installed["errors"])
         shutil.rmtree(folder.parent, ignore_errors=True)

@@ -54,7 +54,8 @@ def kind_of(filename: str, data: bytes = b"") -> Optional[str]:
 def extract(filename: str, data: bytes) -> dict[str, Any]:
     """{kind, text, pages}: the file's text in reading order. `pages` is the
     number of pages (PDF) or slides (PowerPoint), when known. Raises
-    DocumentError for a file that can't be read."""
+    DocumentError for a file that can't be read. (The wizard reads a PDF's
+    text only when the PDF can't go to the model as it is: pdf_text.)"""
     kind = kind_of(filename, data)
     if kind is None:
         raise DocumentError(f"{filename}: not a Word, PowerPoint or PDF file")
@@ -316,6 +317,21 @@ def _pptx_paragraph(p: ET.Element) -> str:
 
 
 # --- PDF ----------------------------------------------------------------------------
+
+def pdf_pages(data: bytes) -> Optional[int]:
+    """How many pages a PDF has (quick: no text is read), or None when it
+    can't be told."""
+    try:
+        import pdfplumber
+    except ImportError:
+        found = len(re.findall(rb"/Type\s*/Page(?![s\w])", data))
+        return found or None
+    try:
+        with pdfplumber.open(io.BytesIO(data)) as pdf:
+            return len(pdf.pages)
+    except Exception:
+        return None
+
 
 def pdf_text(data: bytes) -> tuple[Optional[str], Optional[int]]:
     """(text with a "Page N" marker per page, number of pages), or (None,

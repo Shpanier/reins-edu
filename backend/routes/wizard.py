@@ -11,6 +11,7 @@ idea, with the lecturer's own API key. Lecturer only.
 A key the lecturer pastes in the wizard is saved with POST /api/settings/llm
 and use_for_chat=false: it doesn't change the class chat's provider.
 """
+import asyncio
 import json
 from typing import Optional
 
@@ -73,9 +74,11 @@ async def outline(
             raise HTTPException(413, f"{f.filename} is larger than {doc_text.MAX_BYTES // 1_000_000} MB.")
         uploads.append((f.filename or "file", data))
     try:
-        job = wizard.start_outline(teacher["id"], uploads, idea, opts)
+        # Reading a large PDF's text takes a while: not on the event loop the class uses.
+        job = await asyncio.to_thread(wizard.start_outline, teacher["id"], uploads, idea, opts)
     except wizard.WizardError as e:
         raise HTTPException(e.status, str(e))
+    wizard.launch(job, "outline")
     return job.view()
 
 
