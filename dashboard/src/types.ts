@@ -241,16 +241,92 @@ export interface StepDraft {
   expected_output?: string | null;
   /** Checks a pasted output must pass to move the student on (class-paced labs). */
   expect_output?: OutputCheck[] | null;
+  /** The guided solution (teacher.yaml), shown read-only; sent only when duplicating. */
+  solution?: StepSolution | null;
+  /** Where the step was when the form opened (1-based; 0 = a new step), so its
+   *  teacher-only keys (quiz, the guided solution) stay with it when it moves. */
+  from_step?: number | null;
 }
 
-// POST /api/exercises/import or /install: a package checked (and installed if ok).
-export interface PackageResult {
-  ok: boolean;
-  errors: string[];
-  warnings: string[];
-  summary: { exercise_id?: string; title_en?: string; title_he?: string | null; steps?: number;
-             bank_questions?: number; folder?: string };
-  installed_to?: string;
+/** One action of a guided solution. */
+export interface SolutionAction {
+  do: string;
+  code?: string | null;
+  why?: string | null;
+  output?: string | null;
+}
+
+/** A step's guided solution (teacher.yaml `solution`): for the lecturer only. */
+export interface StepSolution {
+  /** document: the lecturer's file had it; model: the model wrote it. */
+  source: "document" | "model";
+  /** Its output passes the step's output checks (nothing was run). */
+  checked?: boolean;
+  path: SolutionAction[];
+  mistakes?: string[];
+  say_in_class?: string | null;
+}
+
+// --- the lab wizard (backend/wizard.py) ------------------------------------------------
+
+export type WizardProvider = "anthropic" | "gemini";
+
+export interface WizardOptions {
+  language: "he" | "en";
+  kind: "class" | "homework";
+  steps: "document" | "10" | "20";
+  quiz: boolean;
+  solution: boolean;
+  provider: WizardProvider;
+  model: string;
+}
+
+export interface WizardStatus {
+  max_files: number;
+  max_bytes: number;
+  kinds: string[];
+  chat_provider: string;
+  providers: { id: WizardProvider; label: string; key_url: string; key_set: boolean; key_hint: string }[];
+  claude_models: { id: string; label: string }[];
+}
+
+export interface WizardModels {
+  provider: WizardProvider;
+  key_set: boolean;
+  models: { id: string; label: string }[];
+  default: string | null;
+}
+
+export interface OutlineStep {
+  title: string;
+  summary: string;
+}
+
+export interface WizardJob {
+  id: string;
+  /** running · ready (the outline waits for the lecturer) · done · error · cancelled */
+  state: "running" | "ready" | "done" | "error" | "cancelled";
+  stage: "outline" | "build" | "repair" | "install";
+  options: WizardOptions;
+  idea: string;
+  files: { name: string; kind: "docx" | "pptx" | "pdf"; size: number; pages: number | null; chars: number;
+           as: "pdf" | "text" }[];
+  outline: { title_en: string; title_he: string; steps: OutlineStep[] } | null;
+  result: {
+    exercise_id: string;
+    title_en: string;
+    title_he?: string | null;
+    folder: string;
+    warnings: string[];
+    repaired: boolean;
+    solutions: number;
+    solutions_checked: number;
+    summary: { steps?: number; checked_steps?: number; quiz_questions?: number; minutes?: number | null };
+  } | null;
+  error: { code: string; message: string; details: string[] } | null;
+  /** Seconds since the epoch (the server's clock): when the current stage began, and now. */
+  stage_started: number;
+  now: number;
 }
 
 // The full exercise (GET /api/exercises/{id}) — used to prefill edit/duplicate.
