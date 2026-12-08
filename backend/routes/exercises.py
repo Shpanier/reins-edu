@@ -4,7 +4,7 @@ from typing import Any, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from backend import db, deps, exercises, open_questions, packages, pacing, steps, terminal, transcript
+from backend import db, deps, exam, exercises, open_questions, packages, pacing, steps, terminal, transcript
 from backend.routes import sessions as sessions_routes
 from backend import params as param_utils
 
@@ -80,6 +80,9 @@ def active_exercise(
     response["brief_md"] = param_utils.substitute_brief(
         response["brief_md"], v.get("params", {}), ex.get("param_labels", [])
     )
+    # An exam (backend/exam.py): the chat says an answer was recorded, and offers no "My work".
+    if exam.enabled(ex):
+        response["exam"] = True
     # Class-paced labs: the chat asks /api/steps/state for the step to show.
     if pacing.is_paced(ex):
         response["pacing"] = "class"
@@ -119,6 +122,7 @@ def _summary(ex: dict[str, Any], active_id: Optional[str],
         "os_errors": sum(w["level"] == "error" for w in ex.get("os_warnings", [])),
         "steps": len(ex.get("steps") or []),
         "pacing": ex.get("pacing"),
+        "exam": exam.enabled(ex),
         "bank_questions": len(ex.get("faq") or []),
         # A package's folder in the private data folder (teacher only).
         "folder": ex.get("package_dir"),
@@ -162,6 +166,7 @@ def _full(ex: dict[str, Any]) -> dict[str, Any]:
         "output_in_chat": pacing.output_in_chat(ex),
         "answer_in_chat": open_questions.answer_in_chat(ex),
         "quiz_review": pacing.quiz_review(ex),
+        "exam": exam.enabled(ex),
         # Steps with their teacher-only fields (this view is for the teacher),
         # the guided solution among them (shown read-only in the editor).
         "steps": [
@@ -344,6 +349,8 @@ class ExercisePayload(BaseModel):
     answer_in_chat: Optional[Literal["detect", "confirm", "answer"]] = None
     # Which quiz grades wait for the teacher before the next step (backend/pacing.py).
     quiz_review: Optional[Literal["zero", "partial", "off"]] = None
+    # The exercise is an exam (backend/exam.py): answers are only recorded, no "My work".
+    exam: Optional[bool] = None
 
 
 @router.post("/exercises")

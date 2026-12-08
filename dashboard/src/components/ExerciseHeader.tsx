@@ -1,6 +1,6 @@
 import "../styles/students.css";
 import { useId } from "react";
-import { Layers, ListOrdered, RotateCcw, Users } from "lucide-react";
+import { GraduationCap, Layers, ListOrdered, RotateCcw, Users } from "lucide-react";
 import type { ExerciseSummary, FullExercise } from "../types";
 import { useLang } from "../i18n";
 import { sortExercises, useExerciseSort } from "../lib/exerciseOrder";
@@ -96,6 +96,11 @@ export function ExerciseHeader({
             {exercise?.pacing === "class" && (
               <span className="vc-badge vc-badge--brand" title={t("ehClassPacedTitle")}>
                 <ListOrdered aria-hidden="true" /> {t("ehClassPaced")}
+              </span>
+            )}
+            {exercise?.exam && (
+              <span className="vc-badge vc-badge--brand" title={t("ehExamTitle")}>
+                <GraduationCap aria-hidden="true" /> {t("ehExam")}
               </span>
             )}
             {onReset && (

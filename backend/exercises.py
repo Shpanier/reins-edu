@@ -32,7 +32,8 @@ _ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 # that doesn't send them (the dashboard form has no input for some).
 _EXTRA_KEYS = ("scaffold_filename", "course_name", "language", "tutor_notes", "steps", "terminal",
                "check_command", "faq", "pacing", "open_steps", "workspace",
-               "chat_history", "resume_minutes", "output_in_chat", "answer_in_chat", "quiz_review")
+               "chat_history", "resume_minutes", "output_in_chat", "answer_in_chat", "quiz_review",
+               "exam")
 
 
 _DIRECTORY: Optional[Path] = None
@@ -260,6 +261,8 @@ def update(exercise_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     # scaffold_filename input, so a plain edit would otherwise wipe it (and with
     # it the exercise's language) — keep the current value when none is given.
     for key in _EXTRA_KEYS:
+        if isinstance(payload.get(key), bool):
+            continue  # a switch the form sent (exam, chat_history): false is a choice too
         if not payload.get(key):
             existing = _LOADED.get(exercise_id, {}).get(key)
             if existing:
@@ -531,6 +534,9 @@ def _validate(data: dict[str, Any], where: str) -> None:
     qr = data.get("quiz_review")
     if qr is not None and qr not in ("zero", "partial", "off"):
         raise ValueError(f"{where}: quiz_review must be 'zero', 'partial' or 'off'")
+    exam = data.get("exam")
+    if exam is not None and not isinstance(exam, bool):
+        raise ValueError(f"{where}: exam must be true or false")
     rm = data.get("resume_minutes")
     if rm is not None and (not isinstance(rm, int) or isinstance(rm, bool) or rm < 0):
         raise ValueError(f"{where}: resume_minutes must be a number of minutes (0 = always resume)")

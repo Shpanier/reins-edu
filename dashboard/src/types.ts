@@ -218,6 +218,8 @@ export interface ExerciseSummary {
   os_errors?: number;
   steps?: number;
   bank_questions?: number;
+  /** An exam (backend/exam.py): answers are only recorded, no "My work" download. */
+  exam?: boolean;
   folder?: string | null;
   /** When it came to this server and when it last changed (UTC, ISO 8601). */
   added_at?: string | null;
@@ -360,6 +362,8 @@ export interface FullExercise {
   answer_in_chat?: AnswerInChat;
   /** Which quiz grades wait for the teacher before the next step. */
   quiz_review?: QuizReview;
+  /** An exam (backend/exam.py): answers are only recorded, no "My work" download. */
+  exam?: boolean;
   steps?: StepDraft[];
   /** No variants: every student gets the same exercise. */
   implicit_variant?: boolean;
@@ -393,6 +397,7 @@ export interface NewExercise {
   output_in_chat?: "confirm" | "accept" | "ask" | "off";
   answer_in_chat?: AnswerInChat;
   quiz_review?: QuizReview;
+  exam?: boolean;
   steps?: StepDraft[];
 }
 

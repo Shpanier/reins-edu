@@ -171,6 +171,10 @@ TEXTS: dict[str, tuple[str, str]] = {
                   "opens it for the whole class. Meanwhile you can ask questions here about what you did."),
     "lab_done": ("🎉 סיימתם את כל השלבים של המעבדה. כל הכבוד!",
                  "🎉 You finished every step of the lab. Well done!"),
+    "exam_done": ("🏁 סיימתם את כל השלבים של המבחן. כל התשובות שלכם נרשמו. הן ייבדקו בהמשך ויכללו בציון המבחן.",
+                  "🏁 You finished every step of the exam. All your answers have been recorded and will be "
+                  "graded later as part of your exam grade."),
+    "exam_all_done": ("כבר סיימתם את כל השלבים של המבחן.", "You already finished every step of the exam."),
 
     # --- my work: the student's copy of the lab, to download ---
     "my_work_offer": ("📥 רוצים לשמור את מה שעשיתם? הורידו את העבודה שלכם בכפתור שלמטה, או בכל רגע "
@@ -187,6 +191,7 @@ TEXTS: dict[str, tuple[str, str]] = {
     "my_work_failed": ("⚠️ לא הצלחנו להכין את הקובץ. נסו שוב בעוד רגע.",
                        "⚠️ The file couldn't be prepared. Try again in a moment."),
     "my_work_none": ("עוד אין מה להוריד: קודם פותחים מעבדה.", "There's nothing to download yet: open a lab first."),
+    "my_work_exam": ("במבחן אי אפשר להוריד את העבודה.", "Your work can't be downloaded in an exam."),
 
     # --- a message that may be a step's answer ---
     "maybe_step_q": ("🤔 שלחתם שאלה, או את התשובה לשלב {label}?",
@@ -217,6 +222,8 @@ TEXTS: dict[str, tuple[str, str]] = {
                             "ask you to answer again; what comes next will appear here by itself. Meanwhile you "
                             "can ask questions here."),
     "answer_saved": ("✅ התשובה נשמרה.{grade}{why}", "✅ Your answer was saved.{grade}{why}"),
+    "answer_recorded_exam": ("📝 התשובה שלכם נרשמה. היא תיבדק בהמשך ותיכלל בציון המבחן.",
+                             "📝 Your answer has been recorded. It will be graded later as part of your exam grade."),
     "question_closed": ("השאלה הזו כבר לא פתוחה (כבר עניתם עליה, או שהמרצה ביטל אותה).",
                         "This question is no longer open (you already answered it, or your lecturer withdrew it)."),
 }

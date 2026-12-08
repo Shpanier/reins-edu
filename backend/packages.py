@@ -410,8 +410,11 @@ def download_zip(ex: dict[str, Any]) -> Optional[bytes]:
 _EDITABLE = ("title_en", "title_he", "default_mode", "brief_md", "welcome_suggestions",
              "required_error_strings", "param_labels", "tutor_notes", "terminal", "language",
              "course_name", "check_command", "scaffold_filename", "chat_history", "resume_minutes",
-             "output_in_chat", "answer_in_chat", "quiz_review")
+             "output_in_chat", "answer_in_chat", "quiz_review", "exam")
 _STEP_KEYS = ("title", "text", "minutes")
+# Switches that are off unless exercise.yaml says otherwise: an edit that leaves
+# one off doesn't add it to a file that never had it.
+_OFF_BY_DEFAULT = ("exam",)
 
 
 def _rt_yaml():
@@ -450,6 +453,8 @@ def write_back(current: dict[str, Any], payload: dict[str, Any]) -> None:
         if key in payload and payload[key] is not None:
             if payload[key] in ("", []) and key not in doc:
                 continue
+            if key in _OFF_BY_DEFAULT and payload[key] is False and key not in doc:
+                continue  # leave the default unwritten
             doc[key] = _scalar(payload[key])
     variants = payload.get("variants")
     if variants is not None and not (current.get("implicit_variant") and variants == current["variants"]):

@@ -4,7 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from backend import db, deps, exercises, open_questions, pacing
+from backend import db, deps, exam, exercises, open_questions, pacing
 from backend.agents import grader, probe
 
 router = APIRouter()
@@ -101,6 +101,10 @@ async def answer(req: ProbeAnswerRequest, user: dict = Depends(deps.current_user
         )
         if cur.rowcount == 0:
             raise HTTPException(409, "This question was answered or withdrawn meanwhile")
+    if exam.enabled(ex):
+        # An exam (backend/exam.py): the grade and the grader's reason are kept for
+        # the teacher only; the student is told the answer was recorded.
+        return {"auto_grade": None, "why": None, "review": False, "exam": True}
     # review: the next step waits for the teacher's decision about this answer.
     # The grader's reason then goes to the teacher only (auto_why): it tends to
     # say what the right answer is, and the student may be asked to answer again.

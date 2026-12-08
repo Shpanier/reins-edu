@@ -304,6 +304,7 @@ export function ExercisesPanel({ onActiveChanged }: { onActiveChanged: () => voi
                       {ex.source === "console" ? t("sourceConsole") : ex.source === "package" ? t("sourcePackage")
                         : ex.edited ? t("sourceYamlEdited") : t("sourceYaml")}
                     </span>
+                    {ex.exam && <span className="vc-badge vc-badge--brand">{t("examBadge")}</span>}
                     {plugin && !!ex.os_errors && (
                       <span className="vc-badge vc-badge--warning">{t("osErrorsBadge", { n: ex.os_errors })}</span>
                     )}

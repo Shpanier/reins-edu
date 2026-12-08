@@ -16,6 +16,8 @@ export const studentsStrings = defineStrings(
     ehOptOneStudent: "{title} · 1 student",
     ehClassPaced: "Class-paced lab",
     ehClassPacedTitle: "You open the steps for the whole class.",
+    ehExam: "Exam",
+    ehExamTitle: "Students are told only that their answers were recorded. They don't see grades and can't download their work.",
     ehVersions: "{n} versions",
     ehVersionsTitle: "Students get different versions of this exercise.",
 
@@ -199,6 +201,8 @@ export const studentsStrings = defineStrings(
     ehOptOneStudent: "{title} · סטודנט אחד",
     ehClassPaced: "מעבדה בקצב הכיתה",
     ehClassPacedTitle: "את השלבים פותחים לכל הכיתה יחד.",
+    ehExam: "מבחן",
+    ehExamTitle: "הסטודנטים שומעים רק שהתשובות שלהם נרשמו. הם לא רואים ציונים ולא יכולים להוריד את העבודה שלהם.",
     ehVersions: "{n} גרסאות",
     ehVersionsTitle: "הסטודנטים מקבלים גרסאות שונות של התרגיל.",
 

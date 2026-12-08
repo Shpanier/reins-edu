@@ -218,6 +218,24 @@ def test_editor_sets_chat_history_and_resume(client):
     assert client.put(f"/api/exercises/{PKG}", json=payload, headers=th).status_code == 200
 
 
+def test_editor_sets_exam_without_writing_the_default(client):
+    th = _th(client)
+    full = client.get(f"/api/exercises/{PKG}", headers=th).json()
+    assert full["exam"] is False
+    payload = {k: full[k] for k in ("exercise_id", "title_en", "title_he", "default_mode", "brief_md", "variants",
+                                    "welcome_suggestions", "required_error_strings", "param_labels")}
+
+    def doc():
+        return yaml.safe_load((packages.exercises_dir() / PKG / "exercise.yaml").read_text(encoding="utf-8"))
+
+    assert client.put(f"/api/exercises/{PKG}", json={**payload, "exam": False}, headers=th).status_code == 200
+    assert "exam" not in doc()  # off, as by default: the file isn't touched
+    assert client.put(f"/api/exercises/{PKG}", json={**payload, "exam": True}, headers=th).status_code == 200
+    assert doc()["exam"] is True and client.get(f"/api/exercises/{PKG}", headers=th).json()["exam"] is True
+    assert client.put(f"/api/exercises/{PKG}", json={**payload, "exam": False}, headers=th).status_code == 200
+    assert doc()["exam"] is False and client.get(f"/api/exercises/{PKG}", headers=th).json()["exam"] is False
+
+
 def test_bank_from_the_package(client):
     exercises.set_active(PKG)
     h = _student(client, "PKG-S2")

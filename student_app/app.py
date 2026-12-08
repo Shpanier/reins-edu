@@ -732,6 +732,8 @@ async def on_chat_start():
     cl.user_session.set("variant", sess["variant"])
     cl.user_session.set("mode", sess["mode"])
     cl.user_session.set("paced", paced)
+    # An exam (backend/exam.py): an answer is only "recorded", and there is no "My work".
+    cl.user_session.set("exam", bool(exercise.get("exam")))
     # What a pass for the language switch's reload stands for (on_window_message).
     cl.user_session.set("keep", {"login": login, "course_id": course_id, "exercise_id": exercise_id})
     # One thing at a time: the poller and the "done" button both ask questions.
@@ -874,6 +876,7 @@ async def on_suggest(action: cl.Action):
 # One HTML page with the lab, how far they got and the whole conversation. Offered
 # with the note that the lab is done, and at any time by the "My work" button under
 # the message box (a Chainlit command; public/reins-chat.js sends it on one click).
+# Never in an exam (backend/exam.py): the server refuses it too.
 
 _MY_WORK = {_text("cmd_my_work", "he"), _text("cmd_my_work", "en")}
 
@@ -888,11 +891,13 @@ async def on_my_work(action: cl.Action):
 
 
 async def _offer_my_work() -> None:
-    """The "My work" button under the message box, once a lab is open."""
+    """The "My work" button under the message box, once a lab is open; none in
+    an exam (a lab chosen before, in the same chat, may have left one)."""
+    commands = [] if cl.user_session.get("exam") else [{
+        "id": _t("cmd_my_work"), "icon": "download", "description": _t("cmd_my_work_tip"),
+        "button": True, "persistent": False}]
     try:
-        await cl.context.emitter.set_commands([{
-            "id": _t("cmd_my_work"), "icon": "download", "description": _t("cmd_my_work_tip"),
-            "button": True, "persistent": False}])
+        await cl.context.emitter.set_commands(commands)
     except Exception as e:  # an older Chainlit: the button at the end of the lab still works
         log.warning("my-work command: %s", e)
 
@@ -903,6 +908,9 @@ async def _send_my_work() -> None:
     if not sid:
         await cl.Message(content=_t("my_work_none")).send()
         return
+    if cl.user_session.get("exam"):
+        await cl.Message(content=_t("my_work_exam")).send()
+        return
     r = None
     try:
         async with httpx.AsyncClient(timeout=30) as client:
@@ -911,6 +919,12 @@ async def _send_my_work() -> None:
         log.warning("my work failed: %s", e)
     if _was_reset(r):
         await _start_over()
+        return
+    if r is not None and r.status_code == 403 and "exam" in r.text:
+        # Made an exam after this chat opened.
+        cl.user_session.set("exam", True)
+        await _offer_my_work()
+        await cl.Message(content=_t("my_work_exam")).send()
         return
     if r is None or r.status_code != 200:
         if r is not None:
@@ -1145,8 +1159,11 @@ async def _show_state():
             await _say(text, kind="note", step=st["current"])
     elif st["finished"] and not cl.user_session.get("finished_note"):
         cl.user_session.set("finished_note", True)
-        await _say(f"{_t('lab_done')}\n\n{_t('my_work_offer')}", kind="note", step=st["total"] + 1,
-                   actions=[_my_work_button()])
+        if cl.user_session.get("exam"):
+            await _say(_t("exam_done"), kind="note", step=st["total"] + 1)
+        else:
+            await _say(f"{_t('lab_done')}\n\n{_t('my_work_offer')}", kind="note", step=st["total"] + 1,
+                       actions=[_my_work_button()])
 
 
 async def _send_step(step: dict, unlocked: bool):
@@ -1257,7 +1274,7 @@ async def _after_finish(r, n: int, action: cl.Action = None):
 async def _not_this_step(st: dict, n: int):
     label = (cl.user_session.get("labels") or {}).get(n, str(n))
     if st.get("finished"):
-        text = _t("all_done")
+        text = _t("exam_all_done" if cl.user_session.get("exam") else "all_done")
     elif st.get("quiz_pending"):
         text = _t("answer_first")
     elif st.get("quiz_review"):
@@ -1266,7 +1283,8 @@ async def _not_this_step(st: dict, n: int):
         text = _t("not_open_yet", label=st["current_label"])
     else:
         text = _t("already_done", label=label, current=st.get("current_label"))
-    await _say(text, actions=[_my_work_button()] if st.get("finished") else None)
+    offer = st.get("finished") and not cl.user_session.get("exam")
+    await _say(text, actions=[_my_work_button()] if offer else None)
 
 
 async def _poll(session_id: str, token: str):
@@ -1395,6 +1413,13 @@ async def _answer_probe(probe: dict, answer: str):
         return
     if r.status_code == 200:
         data = r.json()
+        if data.get("exam"):
+            # An exam (backend/exam.py): neither a grade nor whether it was right.
+            # (The lecturer may have made it one after this chat opened.)
+            cl.user_session.set("exam", True)
+            await _offer_my_work()
+            await _say(_t("answer_recorded_exam"), kind="result")
+            return
         grade = _t("grade", grade=data["auto_grade"]) if data.get("auto_grade") is not None else ""
         why = f" — {data['why']}" if data.get("why") else ""
         if data.get("review"):

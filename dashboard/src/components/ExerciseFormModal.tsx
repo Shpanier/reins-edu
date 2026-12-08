@@ -256,6 +256,7 @@ export function ExerciseFormModal({
   const [outputInChat, setOutputInChat] = useState<OutputInChat>(initial?.output_in_chat ?? "confirm");
   const [answerInChat, setAnswerInChat] = useState<AnswerInChat>(initial?.answer_in_chat ?? "detect");
   const [quizReview, setQuizReview] = useState<QuizReview>(initial?.quiz_review ?? "partial");
+  const [isExam, setIsExam] = useState(initial?.exam ?? false);
   const [resumeMinutes, setResumeMinutes] = useState(
     initial?.resume_minutes_set && initial.resume_minutes != null ? String(initial.resume_minutes) : "");
   const [preview, setPreview] = useState<number | null>(null);
@@ -445,6 +446,7 @@ export function ExerciseFormModal({
         output_in_chat: outputInChat,
         answer_in_chat: answerInChat,
         quiz_review: quizReview,
+        exam: isExam,
         resume_minutes: resumeMinutes.trim() !== "" ? Math.max(0, Math.round(Number(resumeMinutes))) : undefined,
         steps: builtSteps.length || initial?.steps?.length ? builtSteps : undefined,
       },
@@ -565,6 +567,8 @@ export function ExerciseFormModal({
             </div>
             <Field label={t("fldTitleHe")} value={titleHe} onChange={setTitleHe} />
           </div>
+          <Switch checked={isExam} onChange={setIsExam}>{t("exfExam")}</Switch>
+          <p className="vc-hint u-mb-12">{t(isExam ? "exfExamOnHint" : "exfExamOffHint")}</p>
           <div data-field="brief">
             <Field label={t("exfBrief")} value={briefMd} onChange={setBriefMd} textarea minHeight={140}
                    required hint={t("exfBriefHint")} error={errors.brief} />
@@ -753,8 +757,10 @@ export function ExerciseFormModal({
               <option value="answer">{t("exfAnsAnswer")}</option>
             </Select>
           </FormField>
-          <FormField label={t("exfQuizLabel")} hint={t(QUIZ_HINT[quizReview])} className="u-mb-0">
-            <Select value={quizReview} onChange={(e) => setQuizReview(e.target.value as QuizReview)}>
+          <FormField label={t("exfQuizLabel")} hint={t(isExam ? "exfQuizExamHint" : QUIZ_HINT[quizReview])}
+                     className="u-mb-0">
+            <Select value={isExam ? "off" : quizReview} disabled={isExam}
+                    onChange={(e) => setQuizReview(e.target.value as QuizReview)}>
               <option value="partial">{t("exfQuizPartial")}</option>
               <option value="zero">{t("exfQuizZero")}</option>
               <option value="off">{t("exfQuizOff")}</option>

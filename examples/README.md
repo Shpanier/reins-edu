@@ -71,6 +71,7 @@ open_steps: 1          # steps 1..N are open from the start (each student at the
 | `quiz_review: partial \| zero \| off` | A quiz answer that waits for you before the next step: graded below 2/2, only 0/2, or never | `partial` |
 | `output_in_chat: confirm \| accept \| ask \| off` | A chat message while a step is open: is it the step's output? | `confirm` |
 | `answer_in_chat: detect \| confirm \| answer` | A chat message while a question is open: is it the answer? | `detect` |
+| `exam: true` | An exam: after an answer the student is told only that it was recorded and will be graded later; no "My work" download | off |
 | `chat_history: false` | Don't replay the conversation after a new sign-in | on |
 | `resume_minutes: N` | How recent a session must be to be resumed; `0` = always | always for class-paced labs |
 

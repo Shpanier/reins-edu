@@ -4,7 +4,7 @@ student's environment. Shared by /api/ask and the teacher's "regenerate"
 buttons, so a regenerated answer sees exactly what the first one saw."""
 from typing import Any
 
-from backend import environment, exercises, open_questions, pacing, steps
+from backend import environment, exam, exercises, open_questions, pacing, steps
 from backend.prompts import student_system_prompt
 
 
@@ -21,6 +21,10 @@ def system_prompt_for(session: dict[str, Any], plain: bool = False) -> str:
         prompt += "\n\n" + pacing.tutor_context(ex, session["id"], session.get("course_id"))
     elif steps.steps_of(ex):
         prompt += "\n\n" + steps.tutor_context(ex, session["id"], plain)
+    # An exam: answers are graded later by the lecturer, never in the chat (backend/exam.py).
+    exam_block = exam.tutor_block(ex)
+    if exam_block:
+        prompt += "\n\n" + exam_block
     # A quiz or teacher's question the student hasn't answered: don't answer it for them.
     open_q = open_questions.tutor_block(session["id"])
     if open_q:

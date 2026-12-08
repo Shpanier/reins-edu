@@ -34,7 +34,8 @@ the student (the grader's feedback, the model answer, or the teacher's own).
 The student is told so in their chat and can still ask questions meanwhile;
 the grader's reason for the grade is shown to the teacher only, since it tends
 to give the answer away. exercise.yaml `quiz_review` sets which grades wait:
-'partial' (0/2 and 1/2, the default), 'zero' (0/2 only), 'off'.
+'partial' (0/2 and 1/2, the default), 'zero' (0/2 only), 'off'. In an exam
+(exercise.yaml `exam: true`, backend/exam.py) no answer waits.
 
 The teacher can move a student to any step (move_to): back (their work from
 there on no longer counts and is done again), forward (the steps between are
@@ -50,7 +51,7 @@ import json
 import re
 from typing import Any, Optional
 
-from backend import db, steps, textutil
+from backend import db, exam, steps, textutil
 
 # Stored size of a pasted output (the teacher sees the end of a long one).
 _OUTPUT_MAX = 50_000
@@ -409,7 +410,8 @@ def quiz_review(ex: Optional[dict[str, Any]]) -> str:
 def needs_review(ex: Optional[dict[str, Any]], grade: Optional[int]) -> bool:
     """Does a quiz answer with this grade wait for the teacher?"""
     mode = quiz_review(ex)
-    if grade is None or mode == "off" or not is_paced(ex):
+    # An exam (backend/exam.py): being held would tell the student the answer was wrong.
+    if grade is None or mode == "off" or not is_paced(ex) or exam.enabled(ex):
         return False
     return grade <= (1 if mode == "partial" else 0)
 
@@ -459,7 +461,7 @@ def review_answer(ex: dict[str, Any], probe_id: int, approve: bool, note: Option
     if approve:
         text = (f"✅ המרצה קרא את התשובה שלכם לשאלה על שלב {lbl} ואישר לכם להמשיך." if he else
                 f"✅ Your teacher read your answer to the question about step {lbl}: you can continue.")
-        if grade is not None:
+        if grade is not None and not exam.enabled(ex):  # an exam never shows a grade
             text += f" הציון עודכן ל־{grade}/2." if he else f" The grade is now {grade}/2."
         if note:
             text += "\n\n" + _quote(note)
