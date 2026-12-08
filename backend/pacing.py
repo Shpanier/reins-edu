@@ -35,7 +35,8 @@ The student is told so in their chat and can still ask questions meanwhile;
 the grader's reason for the grade is shown to the teacher only, since it tends
 to give the answer away. exercise.yaml `quiz_review` sets which grades wait:
 'partial' (0/2 and 1/2, the default), 'zero' (0/2 only), 'off'. In an exam
-(exercise.yaml `exam: true`, backend/exam.py) no answer waits.
+(exercise.yaml `exam: true`, backend/exam.py) no answer waits, and no pasted output
+either: both are only recorded (finish).
 
 The teacher can move a student to any step (move_to): back (their work from
 there on no longer counts and is done again), forward (the steps between are
@@ -232,6 +233,10 @@ def detect_output(session: dict[str, Any], ex: dict[str, Any], text: str) -> dic
     found = {"step": cur, "label": label(ex, cur), "needs_output": bool(rules)}
     if not rules:
         return {"kind": "maybe", **found} if mode == "confirm" else question
+    if exam.enabled(ex):
+        # An exam (backend/exam.py): finishing by itself on a match, and asking
+        # otherwise, would tell the student whether the output is right.
+        return {"kind": "maybe", **found}
     matched = len(rules) - len(check_output({"expect_output": rules}, text))
     found.update(matched=matched, checks=len(rules))
     if matched == len(rules) and mode in ("confirm", "accept"):
@@ -544,7 +549,10 @@ def finish(session: dict[str, Any], ex: dict[str, Any], n: int, output: str) -> 
     """The student says step n is done. `status` is one of:
     done, missing (the output lacks something; it waits for the teacher),
     wrong_step, not_open, quiz_pending, quiz_review (a quiz answer of theirs
-    waits for the teacher), finished."""
+    waits for the teacher), finished. In an exam (backend/exam.py) an output
+    never waits: it is recorded with what it lacked, for the teacher (the
+    dashboard flags it), and the student goes on, told only that it was
+    recorded (`exam`, `recorded`)."""
     sid = session["id"]
     st_now = state(session, ex)
     cur = st_now["current"]
@@ -563,11 +571,13 @@ def finish(session: dict[str, Any], ex: dict[str, Any], n: int, output: str) -> 
     rules = output_rules(step)
     missing = check_output(step, output) if rules else []
     answer = (output or "")[-_OUTPUT_MAX:]
+    is_exam = exam.enabled(ex)
+    held = bool(missing) and not is_exam
     with db.conn() as c:
         # Only the latest attempt at a step waits for the teacher.
         c.execute("DELETE FROM step_checks WHERE session_id = ? AND step = ? AND status = 'waiting'",
                   (sid, cur))
-        if missing:
+        if held:
             c.execute(
                 "INSERT INTO step_checks (session_id, step, answer, status, delivered, auto_ok, missing) "
                 "VALUES (?, ?, ?, 'waiting', 1, 0, ?)",
@@ -577,13 +587,17 @@ def finish(session: dict[str, Any], ex: dict[str, Any], n: int, output: str) -> 
             quiz = None
         else:
             c.execute(
-                "INSERT INTO step_checks (session_id, step, answer, status, delivered, decided_at, auto_ok) "
-                "VALUES (?, ?, ?, 'approved', 1, CURRENT_TIMESTAMP, ?)",
-                (sid, cur, answer, None if not rules else 1),
+                "INSERT INTO step_checks (session_id, step, answer, status, delivered, decided_at, auto_ok, missing) "
+                "VALUES (?, ?, ?, 'approved', 1, CURRENT_TIMESTAMP, ?, ?)",
+                (sid, cur, answer, None if not rules else (0 if missing else 1),
+                 json.dumps(missing, ensure_ascii=False) if missing else None),
             )
             quiz = _complete(c, ex, sid, cur)
-    if missing:
+    if held:
         return {"status": "missing", "missing": missing, "state": state(session, ex)}
+    if is_exam:
+        return {"status": "done", "ok": None, "missing": [], "quiz": quiz, "state": state(session, ex),
+                "exam": True, "recorded": bool(rules)}
     return {"status": "done", "ok": None if not rules else True, "missing": [],
             "quiz": quiz, "state": state(session, ex)}
 
@@ -793,11 +807,13 @@ def overview(ex: dict[str, Any]) -> dict[str, Any]:
                         "output": (k["answer"] or "")[-4000:],
                         "created_at": k["created_at"],
                     } for k in waiting[-1:]],
-                    # Steps the teacher let them past although the output didn't match.
+                    # Steps passed although the output didn't match: the teacher let them
+                    # past (forced), or, in an exam, it was recorded as it was.
                     "flags": [{
                         "step": k["step"], "label": label(ex, k["step"]),
                         "missing": json.loads(k["missing"]) if k["missing"] else [],
                         "output": (k["answer"] or "")[-2000:],
+                        "forced": bool(k["forced"]),
                     } for k in checks if k["status"] == "approved" and k["auto_ok"] == 0],
                     "quiz": [{
                         "id": q["id"],

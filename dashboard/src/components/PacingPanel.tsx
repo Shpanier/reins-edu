@@ -810,7 +810,7 @@ function Students({ exerciseId, course, courses, total, steps, onChange, live, h
                 )}
                 {s.flags.map((f) => (
                   <details key={f.step} className="vc-pacing-flag">
-                    <summary>{t("pacingFlag", { label: f.label })} {f.missing.map((m, i) => (
+                    <summary>{t(f.forced ? "pacingFlag" : "pacingFlagExam", { label: f.label })} {f.missing.map((m, i) => (
                       <span key={i}>{i > 0 && ", "}<bdi dir="ltr" className="vc-mono">{m}</bdi></span>
                     ))}</summary>
                     <pre dir="ltr" className="vc-pre vc-pre--light vc-pacing-pre">{f.output}</pre>

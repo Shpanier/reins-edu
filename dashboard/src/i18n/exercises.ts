@@ -270,7 +270,7 @@ export const exercisesStrings = defineStrings(
     exfQuizExamHint: "This exercise is an exam, so no answer waits for you. The grade is only recorded.",
     exfExam: "This exercise is an exam",
     exfExamOffHint: "Turn it on for an exam. Students are then not told whether an answer is right.",
-    exfExamOnHint: "After each answer the chat tells the student only that it was recorded and will be graded later as part of the exam grade. You see every answer and its grade as usual. No answer waits for you, and students can't download their work.",
+    exfExamOnHint: "After each answer, and each output pasted for a step, the chat tells the student only that it was recorded and will be graded later as part of the exam grade. You see every answer with its grade, and every output with whether it matched, as usual. Nothing waits for you, and students can't download their work.",
 
     exfSame: "Every student gets the same exercise",
     exfSameOnHint: "Everyone gets the same briefing and steps.",
@@ -586,7 +586,7 @@ export const exercisesStrings = defineStrings(
     exfQuizExamHint: "התרגיל הזה הוא מבחן, ולכן אף תשובה לא מחכה לך. הציון רק נרשם.",
     exfExam: "התרגיל הזה הוא מבחן",
     exfExamOffHint: "מפעילים את זה במבחן. הסטודנטים לא יידעו אם התשובה שלהם נכונה.",
-    exfExamOnHint: "אחרי כל תשובה הצ'אט אומר לסטודנט רק שהתשובה נרשמה ושהיא תיבדק בהמשך כחלק מציון המבחן. אתה רואה כל תשובה ואת הציון שלה כרגיל. אף תשובה לא מחכה לך, והסטודנטים לא יכולים להוריד את העבודה שלהם.",
+    exfExamOnHint: "אחרי כל תשובה, ואחרי כל פלט שמודבק לשלב, הצ'אט אומר לסטודנט רק שהם נרשמו ושהם ייבדקו בהמשך כחלק מציון המבחן. אתה רואה כרגיל כל תשובה עם הציון שלה, וכל פלט עם התוצאה של הבדיקה שלו. שום דבר לא מחכה לך, והסטודנטים לא יכולים להוריד את העבודה שלהם.",
 
     exfSame: "כל הסטודנטים מקבלים אותו תרגיל",
     exfSameOnHint: "כולם מקבלים אותו תדריך ואותם שלבים.",

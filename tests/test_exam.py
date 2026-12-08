@@ -202,3 +202,52 @@ def test_a_reset_exam_student_starts_the_exam_again(client, teacher):
     assert seen["exam"] is True
     assert client.get(f"/api/my-work/{new}", headers=h).status_code == 403
     assert client.get(f"/api/my-work/{old}", headers=teacher).status_code == 200
+
+
+def _row(tc, teacher, username):
+    view = tc.get(f"/api/pacing/{LAB}", headers=teacher).json()
+    return next(s for c in view["courses"] for s in c["students"] if s["username"] == username)
+
+
+def test_an_exam_output_is_only_recorded(client, teacher):
+    h, sid = _student(client, "EXM-S8")
+    r = client.post("/api/steps/finish", headers=h, json={"session_id": sid, "step": 1, "output": "nothing like it"})
+    d = r.json()
+    # Neither "the output looks right" nor what it lacked; the student goes on.
+    assert (d["status"], d["ok"], d["missing"], d["exam"], d["recorded"]) == ("done", None, [], True, True), d
+    assert _state(client, h, sid)["current"] == 2
+    # The teacher sees it flagged, with what it lacked; nothing waits.
+    row = _row(client, teacher, "EXM-S8")
+    assert row["waiting"] == []
+    assert [(f["label"], f["forced"], f["output"]) for f in row["flags"]] == [("A1", False, "nothing like it")]
+    assert row["flags"][0]["missing"]
+    # A step that checks nothing: nothing recorded to speak of.
+    with db.conn() as c:
+        c.execute("UPDATE probes SET status = 'cancelled' WHERE session_id = ?", (sid,))
+    r = client.post("/api/steps/finish", headers=h, json={"session_id": sid, "step": 2, "output": ""})
+    assert (r.json()["status"], r.json()["recorded"]) == ("done", False), r.text
+
+
+def test_outside_an_exam_a_wrong_output_still_waits(client, teacher):
+    ex = exercises.get(LAB)
+    ex["exam"] = False
+    try:
+        h, sid = _student(client, "EXM-S9")
+        d = client.post("/api/steps/finish", headers=h,
+                        json={"session_id": sid, "step": 1, "output": "nothing like it"}).json()
+        assert d["status"] == "missing" and d["missing"] and "exam" not in d
+        assert [w["label"] for w in _row(client, teacher, "EXM-S9")["waiting"]] == ["A1"]
+    finally:
+        ex["exam"] = True
+
+
+def test_a_pasted_output_never_finishes_an_exam_step_by_itself(client):
+    h, sid = _student(client, "EXM-S10")
+    d = client.post("/api/steps/detect", headers=h, json={"session_id": sid, "text": GOOD}).json()
+    assert d["kind"] == "maybe" and "matched" not in d, d
+    ex = exercises.get(LAB)
+    ex["exam"] = False
+    try:
+        assert client.post("/api/steps/detect", headers=h, json={"session_id": sid, "text": GOOD}).json()["kind"] == "output"
+    finally:
+        ex["exam"] = True

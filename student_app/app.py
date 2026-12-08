@@ -1266,7 +1266,18 @@ async def _after_finish(r, n: int, action: cl.Action = None):
     note = _t("output_ok") if r.get("ok") else ""
     if r.get("quiz"):
         note += _t("quiz_next")
-    await _say(_t("step_done", label=label, note=note), kind="result", step=n)
+    if r.get("exam"):
+        # An exam (backend/exam.py): the output is recorded, with no word on
+        # whether it matched. (The lecturer may have made it one after this chat opened.)
+        if not cl.user_session.get("exam"):
+            cl.user_session.set("exam", True)
+            await _offer_my_work()
+        if r.get("recorded"):
+            await _say(_t("output_recorded_exam", label=label, note=note), kind="result", step=n)
+        else:
+            await _say(_t("step_done", label=label, note=note), kind="result", step=n)
+    else:
+        await _say(_t("step_done", label=label, note=note), kind="result", step=n)
     await _ask_pending_probes()
     await _show_state()
 

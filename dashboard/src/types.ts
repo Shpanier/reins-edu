@@ -661,7 +661,9 @@ export interface PacingStudent {
   /** Their output for the current step didn't match: it waits for the teacher. */
   waiting: { step: number; label: string; missing: string[]; output: string; created_at: string }[];
   /** Steps the teacher let them past although the output didn't match. */
-  flags: { step: number; label: string; missing: string[]; output: string }[];
+  /** Steps passed although the output didn't match: let through by the lecturer (forced),
+   *  or recorded as it was in an exam. */
+  flags: { step: number; label: string; missing: string[]; output: string; forced: boolean }[];
   quiz: PacingAnswer[];
 }
 

@@ -9,13 +9,19 @@ In an exam the student is never told whether an answer is right:
 - No answer waits for the lecturer (exercise.yaml quiz_review counts as 'off'):
   being held, or asked to answer again, would tell the student the answer was
   wrong (backend/pacing.py).
+- An output pasted for a step is checked and kept with the result, for the
+  lecturer (flagged in the class view when it didn't match), but the student
+  is told only that it was recorded, and goes on either way (pacing.finish).
+  A chat message is never taken as the step's output by itself: the chat asks
+  the student every time (pacing.detect_output), since finishing only on a
+  match would give the result away.
 - The tutor is told the same, so it neither grades the student's answers nor
   says whether they are right (backend/prompting.py).
 - The student can't download their work (backend/my_work.py, "My work" in the
   chat): the lecturer still can, from any session.
 
-Everything else works as in any lab: the steps, the checks of pasted outputs,
-and the lecturer's view of every answer and grade in the dashboard.
+Everything else works as in any lab: the steps, and the lecturer's view of
+every answer, grade and output in the dashboard.
 """
 from typing import Any, Optional
 

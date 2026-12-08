@@ -493,7 +493,7 @@ teachers can read any session's transcript.
 | `output_in_chat: confirm \| accept \| ask \| off` | exercise.yaml, or the exercise editor; a chat message while a step is open: `confirm` accepts a full match and asks about anything else, `accept` asks only about a partial match, `ask` asks about any match, `off` treats every message as a question | `confirm` |
 | `answer_in_chat: detect \| confirm \| answer` | exercise.yaml, or the exercise editor; a chat message while a quiz or teacher's question is open (the question doesn't lock the chat, so the student can still ask): `detect` takes it as the answer unless it looks like a question (a question mark, a question word, "I don't understand"), and then asks "your answer, or a question of yours?"; `confirm` always asks; `answer` always takes it as the answer. "Done", or a message that matches the open step's output checks, still goes to the step. A question of the student's own goes to the tutor, or to the teacher in review mode; while it waits for the teacher (`X-Reins-Review` on the reply) the chat isn't busy, so the student can answer meanwhile | `detect` |
 | `quiz_review: zero \| partial \| off` | exercise.yaml, or the exercise editor; a quiz answer in a class-paced lab that waits for the lecturer's decision before the next step: `partial` when the grader gave it 0/2 or 1/2 (only 2/2 moves on by itself), `zero` only when it gave 0/2, `off` never (the grade is only recorded) | `partial` |
-| `exam: true` | exercise.yaml, or *This exercise is an exam* in the exercise editor; answers are only recorded (no grade, nothing waits for you) and students can't download their work, see [An exam](#an-exam) | off |
+| `exam: true` | exercise.yaml, or *This exercise is an exam* in the exercise editor; answers and step outputs are only recorded (no grade, no check result, nothing waits for you) and students can't download their work, see [An exam](#an-exam) | off |
 | `resume_minutes: N` | exercise.yaml, or the exercise editor; how recent a session must be to be resumed, `0` = always | always for `pacing: class`, otherwise 30 |
 | `CHAT_HISTORY_REPLAY_MAX` | environment | 400 (the latest entries replayed after a login) |
 
@@ -572,13 +572,20 @@ exercise.yaml) and students are never told whether an answer is right:
   grader's reason in the dashboard as usual, and you can change the grade.
 - No answer waits for you (`quiz_review` counts as `off`): being held, or asked
   to answer again, would tell the student the answer was wrong.
+- An output pasted for a step is checked as usual, but the student isn't told
+  the result: the chat says only that the output was recorded and will be
+  graded later, and the student goes on to the next step either way (nothing
+  waits for you). A message pasted in the chat is never taken as the step's
+  output by itself: the chat asks "your answer, or a question?" every time,
+  since finishing only on a match would give the result away. In the class
+  view an output that didn't match is flagged, with what it lacked.
 - The tutor is told the same: it doesn't grade the student's answers or say
   whether they are right.
 - Students can't download their work: there is no *My work* button, and
   `GET /api/my-work/{session_id}` answers 403 to a student. You still can.
 
-Everything else works as in any lab, the steps and the output checks included.
-The exercise list and the class page show an *Exam* badge.
+Everything else works as in any lab. The exercise list and the class page show
+an *Exam* badge.
 
 ### Reset: starting an exercise from scratch
 

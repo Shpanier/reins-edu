@@ -171,7 +171,7 @@ TEXTS: dict[str, tuple[str, str]] = {
                   "opens it for the whole class. Meanwhile you can ask questions here about what you did."),
     "lab_done": ("🎉 סיימתם את כל השלבים של המעבדה. כל הכבוד!",
                  "🎉 You finished every step of the lab. Well done!"),
-    "exam_done": ("🏁 סיימתם את כל השלבים של המבחן. כל התשובות שלכם נרשמו. הן ייבדקו בהמשך ויכללו בציון המבחן.",
+    "exam_done": ("🏁 סיימתם את כל השלבים של המבחן. כל התשובות שלכם נרשמו. הן ייבדקו בהמשך וייכללו בציון המבחן.",
                   "🏁 You finished every step of the exam. All your answers have been recorded and will be "
                   "graded later as part of your exam grade."),
     "exam_all_done": ("כבר סיימתם את כל השלבים של המבחן.", "You already finished every step of the exam."),
@@ -222,6 +222,9 @@ TEXTS: dict[str, tuple[str, str]] = {
                             "ask you to answer again; what comes next will appear here by itself. Meanwhile you "
                             "can ask questions here."),
     "answer_saved": ("✅ התשובה נשמרה.{grade}{why}", "✅ Your answer was saved.{grade}{why}"),
+    "output_recorded_exam": ("📝 הפלט של שלב {label} נרשם. הוא ייבדק בהמשך וייכלל בציון המבחן.{note}",
+                             "📝 Your output for step {label} has been recorded. It will be graded later as part "
+                             "of your exam grade.{note}"),
     "answer_recorded_exam": ("📝 התשובה שלכם נרשמה. היא תיבדק בהמשך ותיכלל בציון המבחן.",
                              "📝 Your answer has been recorded. It will be graded later as part of your exam grade."),
     "question_closed": ("השאלה הזו כבר לא פתוחה (כבר עניתם עליה, או שהמרצה ביטל אותה).",

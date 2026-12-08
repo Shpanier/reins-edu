@@ -173,7 +173,7 @@ def test_a_wrong_output_waits_for_the_teacher_who_can_let_it_through(client, tea
     view, course, s = me()
     assert s["current"] == 4 and s["current_label"] == "B2" and s["waiting"] == []
     assert s["flags"] == [{"step": 3, "label": "B1", "missing": ["a kernel version"],
-                           "output": "nothing useful"}]
+                           "output": "nothing useful", "forced": True}]
     assert course["done"]["3"] >= 1 and course["here"]["4"] >= 1
 
 

@@ -132,6 +132,7 @@ export const pacingStrings = defineStrings(
     pcStripOpen: "Open step {label} · {n} waiting",
     pacingCloseLast: "Close step {label}",
     pacingFlag: "{label}: let through without a match. Missing:",
+    pacingFlagExam: "{label}: the output didn't match. Missing:",
     pacingSkipped: "Skipped {labels}",
     pacingOpenForThem: "Open for them up to {label}",
 
@@ -295,6 +296,7 @@ export const pacingStrings = defineStrings(
     pcStripOpen: "לפתוח את שלב {label} · {n} מחכים",
     pacingCloseLast: "לסגור את שלב {label}",
     pacingFlag: "{label}: אישרת להמשיך בלי התאמה. חסר:",
+    pacingFlagExam: "{label}: הפלט לא תאם. חסר:",
     pacingSkipped: "דילג/ה על {labels}",
     pacingOpenForThem: "פתוח עבורם עד {label}",
 
