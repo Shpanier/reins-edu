@@ -76,7 +76,7 @@ def _picked_lang() -> str:
 # in the same lab, signed in (on_chat_start). The pass names the sign-in and
 # the lab; it is not the sign-in itself.
 PASS_COOKIE = "reins_resume"
-PASS_SECONDS = 60
+PASS_SECONDS = 300  # a slow connection or a busy server may take a while to open the next page
 _passes: dict[str, dict] = {}
 
 

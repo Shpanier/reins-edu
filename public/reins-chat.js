@@ -360,8 +360,12 @@
   // student_app/app.py, on_window_message) and keeps it in a cookie for the
   // next page, where the chat carries on in the same lab. No answer in time,
   // or an empty one (not signed in yet, or signed in on the sign-in page, which
-  // a reload keeps), and the page just reloads.
+  // a reload keeps), and the page just reloads. The wait and the pass are
+  // generous: on a busy class server, or a slow connection, a pass that came
+  // too late or ran out before the next page was up signed the student out.
   const PASS_COOKIE = "reins_resume";
+  const PASS_SECONDS = 300; // as long as the chat's server keeps it (student_app/app.py)
+  const PASS_WAIT_MS = 6000;
   const keepSignin = () => new Promise((done) => {
     if (window.top !== window) { done(); return; }
     const id = Math.random().toString(36).slice(2);
@@ -377,11 +381,11 @@
       clearTimeout(timer);
       window.removeEventListener("message", onReply);
       if (pass && /^[\w-]+$/.test(pass)) {
-        document.cookie = `${PASS_COOKIE}=${pass}; path=/; max-age=60; SameSite=Strict`;
+        document.cookie = `${PASS_COOKIE}=${pass}; path=/; max-age=${PASS_SECONDS}; SameSite=Strict`;
       }
       done();
     };
-    timer = setTimeout(() => finish(""), 2500);
+    timer = setTimeout(() => finish(""), PASS_WAIT_MS);
     window.addEventListener("message", onReply);
     window.postMessage({ reins: "resume-pass", id }, location.origin);
   });
@@ -395,7 +399,7 @@
     const d = e.data;
     if (!d || d.reins !== "start-over") return;
     if (d.pass && /^[\w-]+$/.test(d.pass)) {
-      document.cookie = `${PASS_COOKIE}=${d.pass}; path=/; max-age=60; SameSite=Strict`;
+      document.cookie = `${PASS_COOKIE}=${d.pass}; path=/; max-age=${PASS_SECONDS}; SameSite=Strict`;
     }
   });
 

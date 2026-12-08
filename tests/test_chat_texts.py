@@ -165,4 +165,5 @@ def test_the_page_and_the_chat_use_the_same_names_for_the_pass():
     app = _chat_app()
     assert f'const PASS_COOKIE = "{app.PASS_COOKIE}";' in js
     assert 'reins: "resume-pass", id' in js and 'd.reins !== "resume-pass-for"' in js
-    assert "max-age=60;" in js and app.PASS_SECONDS == 60
+    assert f"const PASS_SECONDS = {app.PASS_SECONDS};" in js and "max-age=${PASS_SECONDS};" in js
+    assert app.PASS_SECONDS >= 300
