@@ -41,6 +41,8 @@ import type {
   WizardOptions,
   WizardProvider,
   WizardStatus,
+  ResetOverview,
+  ResetResult,
 } from "./types";
 import { ApiError } from "./lib/errors";
 import { connection } from "./lib/connection";
@@ -471,6 +473,21 @@ export const api = {
     j<{ sessions: number; moved: number }>(`/api/exercises/${encodeURIComponent(exerciseId)}/reset`, {
       method: "POST",
       body: JSON.stringify({ course_id: courseId, step }),
+    }),
+  /** Who has work in the exercise, and the work reset earlier (backend/resets.py). */
+  resetOverview: (exerciseId: string) =>
+    j<ResetOverview>(`/api/exercises/${encodeURIComponent(exerciseId)}/resets`),
+  /** These students start the exercise from scratch (by user, or by their sessions). */
+  resetStudents: (exerciseId: string, who: { user_ids?: number[]; session_ids?: string[] }) =>
+    j<ResetResult>(`/api/exercises/${encodeURIComponent(exerciseId)}/resets/students`, {
+      method: "POST",
+      body: JSON.stringify(who),
+    }),
+  /** The whole class (a course; "" = the students outside every course) starts it from scratch. */
+  resetClass: (exerciseId: string, courseId: string) =>
+    j<ResetResult>(`/api/exercises/${encodeURIComponent(exerciseId)}/resets/class`, {
+      method: "POST",
+      body: JSON.stringify({ course_id: courseId }),
     }),
   declineOutput: (exerciseId: string, sessionId: string, step: number, note?: string) =>
     j<{ ok: boolean }>(`/api/pacing/${encodeURIComponent(exerciseId)}/decline`, {

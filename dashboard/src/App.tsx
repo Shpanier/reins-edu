@@ -16,10 +16,11 @@ import { PacingPanel } from "./components/PacingPanel";
 import { hasSigninReturn, LoginGate } from "./components/LoginGate";
 import { ExercisesPanel } from "./components/ExercisesPanel";
 import { CoursesPanel } from "./components/CoursesPanel";
+import { ResetModal } from "./components/ResetModal";
 import { alertBeep, alertTotal, needsAttention, primeAudio } from "./proctor";
 import { useLang } from "./i18n";
 import { describeError } from "./lib/errors";
-import { useToast } from "./components/ui";
+import { useConfirm, useToast } from "./components/ui";
 import { ErrorBoundary } from "./app/ErrorBoundary";
 import { FeaturesProvider } from "./app/features";
 import { FirstRun, Splash } from "./app/FirstRun";
@@ -83,7 +84,10 @@ export function App() {
 function Dashboard({ onSignOut }: { onSignOut: () => void }) {
   const { t, lang } = useLang();
   const toast = useToast();
+  const confirm = useConfirm();
   const [tab, setTab] = useState<Tab>("monitor");
+  // The reset dialog for the exercise the class page follows (components/ResetModal.tsx).
+  const [resetting, setResetting] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [showSettings, setShowSettings] = useState<false | true | "notifications">(false);
   const [showShare, setShowShare] = useState(false);
@@ -247,6 +251,24 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
     onProctorLog: openFor(setProctorSessionId),
     onViewSubmissions: openFor(setSubmissionsSessionId),
     onTerminalLog: openFor(setTerminalSessionId),
+    // One student starts the exercise from scratch (backend/resets.py).
+    onReset: async (s) => {
+      const exerciseId = s.exercise || liveId;
+      if (!exerciseId) return;
+      if (!(await confirm({
+        title: t("rsOneTitle", { name: s.username }),
+        body: t("rsOneBody", { name: s.username }),
+        confirmLabel: t("rsOneBtn"),
+        danger: true,
+      }))) return;
+      try {
+        await api.resetStudents(exerciseId, { session_ids: [s.session_id] });
+        toast.success(t("rsOneDone", { name: s.username }));
+      } catch (e) {
+        toast.error(t("rsFailed"), e);
+      }
+      refreshStudents();
+    },
   };
   const classPaced = !!liveId && liveExercise?.exercise_id === liveId && liveExercise.pacing === "class";
 
@@ -346,6 +368,7 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
                 onSelect={(id) => { setLiveExercise(null); setLiveId(id); }}
                 exercise={liveExercise}
                 studentCount={visible.length}
+                onReset={liveId ? () => setResetting(true) : undefined}
               />
               <div ref={setStripSlot} />
               {plugin && <ProctorBanner students={visible} onInspect={setProctorSessionId} />}
@@ -386,6 +409,10 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
               refreshStudents();
             }}
           />
+        )}
+        {resetting && liveId && (
+          <ResetModal exerciseId={liveId} title={titleOf(liveId)} onClose={() => setResetting(false)}
+                      onDone={refreshStudents} />
         )}
         {viewingTarget && (
           <ChatViewModal

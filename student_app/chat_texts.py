@@ -66,6 +66,11 @@ TEXTS: dict[str, tuple[str, str]] = {
     "earlier_end": ("📂 _סוף הצ'אט הקודם. ממשיכים מהשלב שאתם בו עכשיו._",
                     "📂 _End of the earlier chat. Carry on from the step you are on now._"),
     "earlier_none": ("אין צ'אט קודם להציג.", "There is no earlier chat to show."),
+    # --- the lecturer reset the exercise for the student (backend/resets.py) ---
+    "reset_by_lecturer": ("🔄 המרצה איפס את התרגיל, ואתם מתחילים אותו מההתחלה. הדף ייטען מחדש בעוד כמה שניות. "
+                          "אם זה לא קורה, רעננו את הדף בעצמכם.",
+                          "🔄 Your lecturer reset this exercise, so you start it again from the beginning. "
+                          "The page reloads in a few seconds. If it doesn't, reload it yourself."),
     "restart_reload": ("_ההודעות הקודמות נשארות למעלה עד שתרעננו את הדף._",
                        "_The earlier messages stay above until you reload the page._"),
     "resumed": ("↩️ **חזרתם לתרגיל {title}.** כל מה שהיה בו עד עכשיו מופיע למעלה, וממשיכים מאותו מקום.",

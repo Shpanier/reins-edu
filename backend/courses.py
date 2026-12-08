@@ -112,10 +112,11 @@ def choices(user: dict) -> dict[str, Any]:
     mine = for_user(user["id"], user["role"])
     with db.conn() as c:
         last = {r["exercise"]: r["at"] for r in c.execute(
-            "SELECT exercise, MAX(last_active_at) AS at FROM sessions WHERE user_id = ? GROUP BY exercise",
-            (user["id"],))}
+            "SELECT exercise, MAX(last_active_at) AS at FROM sessions WHERE user_id = ? AND reset_at IS NULL "
+            "GROUP BY exercise", (user["id"],))}
+        # (Work the lecturer reset, backend/resets.py, is no longer the student's.)
         latest = c.execute(
-            "SELECT course_id, exercise, last_active_at FROM sessions WHERE user_id = ? "
+            "SELECT course_id, exercise, last_active_at FROM sessions WHERE user_id = ? AND reset_at IS NULL "
             "ORDER BY last_active_at DESC, started_at DESC LIMIT 1", (user["id"],)).fetchone()
     for course in mine:
         course["exercises"] = [{**e, "last_active_at": last.get(e["exercise_id"])} for e in course["exercises"]]

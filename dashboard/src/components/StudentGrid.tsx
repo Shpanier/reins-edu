@@ -2,7 +2,7 @@ import "../styles/students.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AppWindow, Ban, ChevronDown, CircleHelp, ClipboardPaste, FileUp, Hourglass, MessagesSquare, Minimize2, MonitorCheck,
-  MonitorOff, MonitorX, Search, SquareTerminal, TriangleAlert, Users, Video, WifiOff,
+  MonitorOff, MonitorX, RotateCcw, Search, SquareTerminal, TriangleAlert, Users, Video, WifiOff,
 } from "lucide-react";
 import type { ExamState, ParamLabel, Student } from "../types";
 import { renderParams } from "../params";
@@ -23,6 +23,8 @@ export interface StudentHandlers {
   onProctorLog: (s: Student) => void;
   onViewSubmissions: (s: Student) => void;
   onTerminalLog: (s: Student) => void;
+  /** Start the exercise from scratch for this student (backend/resets.py). */
+  onReset?: (s: Student) => void;
 }
 
 interface Props {
@@ -383,7 +385,7 @@ export function TutorMode({ s, onModeChange }: { s: Student; onModeChange: Stude
   );
 }
 
-/** "View chat" and "Ask them". */
+/** "View chat", "Ask them" and "Reset". */
 export function StudentActions({ s, handlers }: { s: Student; handlers: StudentHandlers }) {
   const { t } = useLang();
   return (
@@ -394,6 +396,12 @@ export function StudentActions({ s, handlers }: { s: Student; handlers: StudentH
       <Button size="sm" icon={<CircleHelp />} title={t("sgAskTitle")} onClick={() => handlers.onAskThem(s)}>
         {t("askThem")}
       </Button>
+      {handlers.onReset && (
+        <Button size="sm" variant="quiet" icon={<RotateCcw />} title={t("sgResetTitle")}
+                aria-label={t("rsStudentAria", { name: s.username })} onClick={() => handlers.onReset?.(s)}>
+          {t("sgReset")}
+        </Button>
+      )}
     </div>
   );
 }

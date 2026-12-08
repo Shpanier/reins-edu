@@ -148,7 +148,7 @@ def reset_course(exercise_id: str, req: CourseResetRequest, teacher: dict = Depe
         rows = c.execute(
             "SELECT s.id, s.user_id FROM sessions s JOIN users u ON u.id = s.user_id "
             "WHERE s.exercise = ? AND COALESCE(s.course_id, '') = ? AND u.role = 'student' "
-            "ORDER BY s.last_active_at", (exercise_id, req.course_id or "")).fetchall()
+            "AND s.reset_at IS NULL ORDER BY s.last_active_at", (exercise_id, req.course_id or "")).fetchall()
     latest = {r["user_id"]: r["id"] for r in rows}
     ids = list(latest.values())
     if req.session_ids is not None:

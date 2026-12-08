@@ -492,6 +492,10 @@ def init_schema() -> None:
             # Class-paced labs: steps opened for this student only, up to this one
             # (the teacher moved them forward past what the course has open).
             "released_to": "INTEGER",
+            # The lecturer reset the student's work in the exercise (backend/resets.py):
+            # the session is kept for the lecturer, never shown to the student again.
+            "reset_at": "TEXT",
+            "reset_by": "INTEGER",  # the lecturer's user id
         })
         # A step submission's attachment from the plugin (0.4.3+): the open file,
         # the Run console and the output of the exercise's check command.

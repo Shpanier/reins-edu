@@ -286,6 +286,8 @@ async def _record(*entries: dict) -> None:
         async with httpx.AsyncClient(timeout=10) as client:
             r = await client.post(f"{BACKEND}/api/transcript/{sid}", headers=_auth(),
                                   json={"entries": list(entries), "client": _client_id()})
+        if _was_reset(r):
+            return
         if r.status_code != 200:
             log.warning("transcript: HTTP %s %s", r.status_code, r.text[:200])
     except httpx.HTTPError as e:
@@ -326,10 +328,48 @@ async def _transcript(after: int = 0, others_only: bool = False, from_restart: b
                                  headers=_auth(), params=params)
         if r.status_code == 200:
             return r.json()
-        log.warning("transcript read: HTTP %s", r.status_code)
+        if not _was_reset(r):
+            log.warning("transcript read: HTTP %s", r.status_code)
     except httpx.HTTPError as e:
         log.warning("transcript read failed: %s", e)
     return None
+
+
+# --- the lecturer reset the exercise for this student (backend/resets.py) ------------
+# The session is gone: the server answers every request about it with 410. The
+# poller (or the next message) notices, the chat says so, and the page reloads
+# into a new session: the exercise from scratch, as for a new student, with
+# nothing of the earlier chat. The same sign-in and lab come back through a
+# pass, as for the language switch (public/reins-chat.js, "start-over", keeps
+# it in a cookie). The reload is Chainlit's own ("reload"): it drops this chat
+# session at once, and with it this chat's poller, rather than at the end of
+# Chainlit's session_timeout.
+RESET_RELOAD_SECONDS = 4  # time to read the note before the page reloads
+
+def _was_reset(r) -> bool:
+    """Is `r` the server's answer that the lecturer reset this exercise for
+    the student? Then the chat starts over (_start_over) at the next look."""
+    if r is not None and r.status_code == 410:
+        cl.user_session.set("reset_by_lecturer", True)
+        return True
+    return False
+
+
+async def _start_over(again: bool = False) -> None:
+    """Say that the lecturer reset the exercise and have the page reload into
+    a new session (once; `again`: say it again). Nothing more is recorded:
+    the old session is gone."""
+    if cl.user_session.get("started_over") and not again:
+        return
+    cl.user_session.set("started_over", True)
+    cl.user_session.set("awaiting_output", None)
+    _interrupt_pick()
+    keep = None if AUTH_PAGE else cl.user_session.get("keep")
+    ticket = _issue_pass(keep) if keep else ""
+    await cl.Message(content=_t("reset_by_lecturer")).send()
+    await cl.send_window_message({"reins": "start-over", "pass": ticket})
+    await asyncio.sleep(RESET_RELOAD_SECONDS)
+    await cl.context.emitter.emit("reload", {})
 
 
 def _earlier_button(restart_id: int) -> cl.Action:
@@ -869,6 +909,9 @@ async def _send_my_work() -> None:
             r = await client.get(f"{BACKEND}/api/my-work/{sid}", headers=_auth(), params={"lang": _lang()})
     except httpx.HTTPError as e:
         log.warning("my work failed: %s", e)
+    if _was_reset(r):
+        await _start_over()
+        return
     if r is None or r.status_code != 200:
         if r is not None:
             log.warning("my work: HTTP %s %s", r.status_code, r.text[:200])
@@ -882,6 +925,10 @@ async def _send_my_work() -> None:
 
 @cl.on_message
 async def on_message(msg: cl.Message):
+    if cl.user_session.get("reset_by_lecturer"):
+        # The page didn't reload (e.g. the chat is inside another page): say it again.
+        await _start_over(again=True)
+        return
     if getattr(msg, "command", None) in _MY_WORK:
         # The "My work" button: the file, not a message for the tutor.
         await _send_my_work()
@@ -895,6 +942,9 @@ async def on_message(msg: cl.Message):
         await _send_output(awaiting, msg.content or "")
         return
     await _record({"author": "student", "kind": "text", "content": msg.content or ""})
+    if cl.user_session.get("reset_by_lecturer"):
+        await _start_over()
+        return
     # "Done" finishes the open step, even while a question of ours is open.
     if cl.user_session.get("paced") and _DONE_TEXT.match(msg.content or ""):
         st = await _get_state()
@@ -974,6 +1024,10 @@ async def _ask(text: str):
                 # the wait ended still reaches the student (backend/routes/review.py).
                 headers={"Authorization": f"Bearer {token}", "X-Reins-Transcript": "1"},
             ) as resp:
+                if _was_reset(resp):
+                    await out.remove()
+                    await _start_over()
+                    return
                 if resp.status_code != 200:
                     # Read the error body instead of streaming it in as if it
                     # were the tutor's answer.
@@ -1026,7 +1080,8 @@ async def _get_state():
                 labels[st["step"]["n"]] = st["step"]["label"]
                 cl.user_session.set("labels", labels)
             return st
-        log.warning("step state: HTTP %s", r.status_code)
+        if not _was_reset(r):
+            log.warning("step state: HTTP %s", r.status_code)
     except httpx.HTTPError as e:
         log.warning("step state failed: %s", e)
     return None
@@ -1161,7 +1216,8 @@ async def _post_finish(n: int, output: str):
                 "output": output})
         if r.status_code == 200:
             return r.json()
-        log.warning("finish step: HTTP %s %s", r.status_code, r.text[:200])
+        if not _was_reset(r):
+            log.warning("finish step: HTTP %s %s", r.status_code, r.text[:200])
     except httpx.HTTPError as e:
         log.warning("finish step failed: %s", e)
     return None
@@ -1172,6 +1228,9 @@ async def _after_finish(r, n: int, action: cl.Action = None):
     Call with the lock."""
     label = (cl.user_session.get("labels") or {}).get(n, str(n))
     if r is None:
+        if cl.user_session.get("reset_by_lecturer"):
+            await _start_over()
+            return
         await cl.Message(content=_t("save_failed")).send()
         return
     if r["status"] == "missing":
@@ -1238,6 +1297,9 @@ async def _poll(session_id: str, token: str):
                         await _show_state()
             except Exception as e:
                 log.warning("[poll] %s", e)
+            if cl.user_session.get("reset_by_lecturer"):
+                await _start_over()
+                return
             await asyncio.sleep(2)
     except asyncio.CancelledError:
         pass  # chat ended; stop polling cleanly
@@ -1258,6 +1320,7 @@ async def _pending_probes() -> list:
     except httpx.HTTPError as e:
         log.warning("[probes] %s", e)
         return []
+    _was_reset(r)
     return r.json() if r.status_code == 200 else []
 
 
@@ -1343,5 +1406,7 @@ async def _answer_probe(probe: dict, answer: str):
             await _say(_t("answer_saved", grade=grade, why=why), kind="result")
     elif r.status_code == 409:
         await _say(_t("question_closed"), record=False)
+    elif _was_reset(r):
+        await _start_over()
     else:
         await _say(_t("answer_not_sent"), record=False)

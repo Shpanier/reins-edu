@@ -386,6 +386,19 @@
     window.postMessage({ reins: "resume-pass", id }, location.origin);
   });
 
+  // The lecturer reset this exercise for the student (backend/resets.py): the
+  // chat says so and, a few seconds later, reloads the page into a new session
+  // (student_app/app.py, _start_over). Before that it hands over a pass, kept
+  // here, so a student the chat signed in stays signed in, as for the language switch.
+  window.addEventListener("message", (e) => {
+    if (e.source !== window || e.origin !== location.origin) return;
+    const d = e.data;
+    if (!d || d.reins !== "start-over") return;
+    if (d.pass && /^[\w-]+$/.test(d.pass)) {
+      document.cookie = `${PASS_COOKIE}=${d.pass}; path=/; max-age=60; SameSite=Strict`;
+    }
+  });
+
   // The switch between English and Hebrew: in the chat's top bar beside the
   // light/dark button, and in a corner of the sign-in page. A click keeps the
   // choice and reloads the page, so that Chainlit's labels change with the

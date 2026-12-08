@@ -559,6 +559,39 @@ to the tutor. The API is `GET /api/my-work/{session_id}` (`?lang=he|en` for
 the page's own words; default the lab's language): the session's own student,
 or a teacher.
 
+### Reset: starting an exercise from scratch
+
+A reset gives one student, or a whole class, the exercise as new: at the next
+sign-in the student gets the briefing and the first step in an empty chat, and
+nothing of the earlier work shows: no replayed conversation, no *Earlier chat*
+button, no download of it. A chat that is open when you reset says *Your
+lecturer reset this exercise* and reloads itself into the new start within a
+few seconds. It works for every exercise, class-paced or not.
+
+- **One student:** *Reset* on the student's card (or row, in a class-paced
+  lab), or in the reset dialog.
+- **The whole class:** *Reset…* beside the exercise's name on the class page,
+  or on the exercise's card in the Exercises tab, opens the reset dialog: the
+  students with work in the exercise, by course, each with *Reset*, and *Reset
+  the whole class* for each course. In a class-paced lab a whole class reset
+  also closes the steps you opened, as at the start of the lab.
+
+Nothing is deleted. The student's earlier sessions are kept on the server and
+marked as reset, with when and by whom: their chat, steps, answers and grades,
+submissions and logs. You open them from the bottom of the reset dialog
+(*Earlier work, from before a reset*, each with *View chat*), and reports and
+attendance still count them. The student can't reach them any more: the server
+answers every request of theirs about a reset session with `410`. What still
+waited in it closes: a question for you leaves the review queue, a question the
+chat asked them is withdrawn, an output or answer waiting for you is dropped.
+
+This is not the same as *Everyone back to step…* with the first step, which
+keeps the student's session and lets them open the earlier chat. The API is
+`GET /api/exercises/{id}/resets` (who has work now, and the earlier work),
+`POST /api/exercises/{id}/resets/students` (`{"user_ids": [...]}` or
+`{"session_ids": [...]}`) and `POST /api/exercises/{id}/resets/class`
+(`{"course_id": "..."}`, `""` for the students outside every course).
+
 ## Sharing with students
 
 Students open one link: the chat at `/chat/` on your REINS Edu. **Share with

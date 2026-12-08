@@ -710,11 +710,13 @@ def _skipped(c, session_id: str) -> set[int]:
 # --- the teacher's view ---------------------------------------------------------------------
 
 def _latest_sessions(c, exercise_id: str, course_id: str) -> list:
-    """Each student's latest session in this exercise and course ('' = none)."""
+    """Each student's latest session in this exercise and course ('' = none),
+    leaving out the sessions the lecturer reset (backend/resets.py)."""
     rows = c.execute(
         "SELECT s.id, s.user_id, u.username, s.last_active_at FROM sessions s "
         "JOIN users u ON u.id = s.user_id WHERE s.exercise = ? AND COALESCE(s.course_id, '') = ? "
-        "AND u.role = 'student' ORDER BY s.last_active_at", (exercise_id, course_id)).fetchall()
+        "AND u.role = 'student' AND s.reset_at IS NULL ORDER BY s.last_active_at",
+        (exercise_id, course_id)).fetchall()
     return list({r["user_id"]: r for r in rows}.values())
 
 

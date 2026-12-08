@@ -70,7 +70,7 @@ def current_step(session_id: str) -> int:
 def current_step_for_user(user_id: int, exercise_id: str) -> int:
     with db.conn() as c:
         row = c.execute(
-            "SELECT id FROM sessions WHERE user_id = ? AND exercise = ? "
+            "SELECT id FROM sessions WHERE user_id = ? AND exercise = ? AND reset_at IS NULL "
             "ORDER BY last_active_at DESC LIMIT 1",
             (user_id, exercise_id),
         ).fetchone()

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CopyPlus, FilterX, PackageOpen, Pencil, Plus, RefreshCw, Search, UserCheck, UserX, Wand2 } from "lucide-react";
+import { CopyPlus, FilterX, PackageOpen, Pencil, Plus, RefreshCw, RotateCcw, Search, UserCheck, UserX, Wand2 } from "lucide-react";
 import { api } from "../api";
 import type { ExerciseSummary, FullExercise } from "../types";
 import { useLang, type Translate } from "../i18n";
@@ -11,6 +11,7 @@ import { formatDate, formatDateTime, parseServerTime } from "../lib/time";
 import { Button, CopyButton, EmptyState, Input, Loading, Notice, Select, useToast } from "./ui";
 import { ExerciseFormModal } from "./ExerciseFormModal";
 import { WizardModal } from "./WizardModal";
+import { ResetModal } from "./ResetModal";
 import "../styles/exercises.css";
 import { textDir } from "../lib/textDir";
 
@@ -58,6 +59,8 @@ export function ExercisesPanel({ onActiveChanged }: { onActiveChanged: () => voi
   const [listError, setListError] = useState<string | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [wizardOpen, setWizardOpen] = useState(false);
+  // The reset dialog of one exercise (components/ResetModal.tsx).
+  const [resetFor, setResetFor] = useState<ExerciseSummary | null>(null);
   const [busy, setBusy] = useState<{ id: string; what: CardAction } | null>(null);
   const [loadErrors, setLoadErrors] = useState<{ folder: string; error: string }[]>([]);
   const [folder, setFolder] = useState<string | null>(null);
@@ -316,6 +319,10 @@ export function ExercisesPanel({ onActiveChanged }: { onActiveChanged: () => voi
                             onClick={() => openWith(ex.exercise_id, "duplicate")}>
                       {t("duplicate")}
                     </Button>
+                    <Button variant="quiet" size="sm" icon={<RotateCcw />} title={t("rsOpenTitle")}
+                            onClick={() => setResetFor(ex)}>
+                      {t("rsOpen")}
+                    </Button>
                   </div>
                   <div className="vc-exercises-card__foot">
                     <Button variant="quiet" size="sm" icon={ex.is_active ? <UserX /> : <UserCheck />}
@@ -355,6 +362,9 @@ export function ExercisesPanel({ onActiveChanged }: { onActiveChanged: () => voi
           onBuilt={afterWizard}
           onOpenEditor={(id) => { setWizardOpen(false); openWith(id, "edit"); }}
         />
+      )}
+      {resetFor && (
+        <ResetModal exerciseId={resetFor.exercise_id} title={titleOf(resetFor)} onClose={() => setResetFor(null)} />
       )}
     </section>
   );

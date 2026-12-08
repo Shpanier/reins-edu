@@ -34,7 +34,7 @@ def recipients(exercise_id: str, course_id: Optional[str] = None,
     none of that user's sessions gets the note."""
     minutes = minutes or active_minutes()
     where = ["s.exercise = ?", "s.last_active_at >= datetime('now', ?)",
-             "COALESCE(s.course_id, '') = ?", "u.role = 'student'"]
+             "COALESCE(s.course_id, '') = ?", "u.role = 'student'", "s.reset_at IS NULL"]
     args: list[Any] = [exercise_id, f"-{minutes} minutes", course_id or ""]
     if exclude_session:
         where.append("s.user_id NOT IN (SELECT user_id FROM sessions WHERE id = ?)")

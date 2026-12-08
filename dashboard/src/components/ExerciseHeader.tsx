@@ -1,10 +1,10 @@
 import "../styles/students.css";
 import { useId } from "react";
-import { Layers, ListOrdered, Users } from "lucide-react";
+import { Layers, ListOrdered, RotateCcw, Users } from "lucide-react";
 import type { ExerciseSummary, FullExercise } from "../types";
 import { useLang } from "../i18n";
 import { sortExercises, useExerciseSort } from "../lib/exerciseOrder";
-import { Select } from "./ui";
+import { Button, Select } from "./ui";
 
 /** The class page's heading: which exercise the live view follows (one at a
  *  time, never mixed), with the exercises that have students right now listed
@@ -17,6 +17,7 @@ export function ExerciseHeader({
   onSelect,
   exercise,
   studentCount,
+  onReset,
 }: {
   exercises: ExerciseSummary[];
   liveCounts: Map<string, number>;
@@ -24,6 +25,8 @@ export function ExerciseHeader({
   onSelect: (id: string) => void;
   exercise: FullExercise | null;
   studentCount: number;
+  /** Opens the reset dialog (components/ResetModal.tsx). */
+  onReset?: () => void;
 }) {
   const { t, lang } = useLang();
   const [sort] = useExerciseSort();
@@ -94,6 +97,11 @@ export function ExerciseHeader({
               <span className="vc-badge vc-badge--brand" title={t("ehClassPacedTitle")}>
                 <ListOrdered aria-hidden="true" /> {t("ehClassPaced")}
               </span>
+            )}
+            {onReset && (
+              <Button size="sm" variant="quiet" icon={<RotateCcw />} title={t("rsOpenTitle")} onClick={onReset}>
+                {t("rsOpen")}
+              </Button>
             )}
           </div>
         )}

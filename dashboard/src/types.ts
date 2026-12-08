@@ -850,3 +850,51 @@ export interface NotificationConfig {
   sound: boolean;
   hours: number;
 }
+
+/** The reset dialog (GET /api/exercises/{id}/resets, backend/resets.py): who has
+ *  work in the exercise now, by course, and the work reset earlier. */
+export interface ResetStudent {
+  user_id: number;
+  username: string;
+  session_id: string;
+  started_at: string;
+  last_active_at: string;
+  /** The step they are on, in a lab with steps (steps + 1: finished). */
+  step: number | null;
+}
+
+export interface ResetCourse {
+  /** "" = the students outside every course. */
+  course_id: string;
+  name: string;
+  students: ResetStudent[];
+}
+
+export interface ResetEarlier {
+  session_id: string;
+  user_id: number;
+  username: string;
+  course_id: string;
+  course_name: string;
+  exercise: string;
+  variant: string;
+  mode: "mentor" | "coding_partner";
+  started_at: string;
+  last_active_at: string;
+  reset_at: string;
+  /** The lecturer who reset it. */
+  reset_by: string | null;
+}
+
+export interface ResetOverview {
+  exercise_id: string;
+  steps: number;
+  paced: boolean;
+  courses: ResetCourse[];
+  earlier: ResetEarlier[];
+}
+
+export interface ResetResult {
+  students: number;
+  sessions: number;
+}

@@ -138,7 +138,7 @@ def list_students(teacher: dict = Depends(deps.require_teacher)):
             JOIN users u ON u.id = s.user_id
             LEFT JOIN live_status ls ON ls.session_id = s.id
             LEFT JOIN grade_recommendations g ON g.session_id = s.id
-            WHERE s.last_active_at >= datetime('now', '-30 minutes')
+            WHERE s.last_active_at >= datetime('now', '-30 minutes') AND s.reset_at IS NULL
             ORDER BY s.last_active_at DESC
             """,
             ALERT_KINDS + FOCUS_STATE_KINDS * 2 + TERMINAL_ALERT_KINDS + IDE_ALERT_KINDS + _ANY_ALERT_KINDS,

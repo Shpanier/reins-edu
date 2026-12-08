@@ -730,6 +730,26 @@ def _delete(review_id: int, notify: bool, note: Optional[str]) -> str:
     return "silent"
 
 
+def close_for_reset(session_ids: list[str]) -> int:
+    """Close the questions still waiting in sessions the lecturer reset
+    (backend/resets.py): deleted, with no note, since their student won't see
+    that chat again; a request still waiting for one ends. Returns how many."""
+    if not session_ids:
+        return 0
+    marks = ",".join("?" * len(session_ids))
+    with db.conn() as c:
+        ids = [r["id"] for r in c.execute(
+            f"SELECT id FROM pending_reviews WHERE status = 'pending' AND session_id IN ({marks})", session_ids)]
+    closed = 0
+    for review_id in ids:
+        try:
+            _decide(review_id, "UPDATE pending_reviews SET status='deleted', closed_at=CURRENT_TIMESTAMP", ())
+            closed += 1
+        except HTTPException:
+            pass  # answered meanwhile
+    return closed
+
+
 @router.post("/reviews/{review_id}/delete")
 def delete_review(review_id: int, req: DeleteRequest, teacher: dict = Depends(deps.require_teacher)):
     """Delete a question (sent by mistake, or no longer relevant)."""

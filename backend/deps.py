@@ -7,7 +7,8 @@ one place:
   current_user       — any valid bearer token (student or teacher)
   require_teacher    — token whose user has role='teacher'
   require_owns_session(session_id, user) — the user owns that session, or is a
-                       teacher (teachers may act on any session)
+                       teacher (teachers may act on any session); a session the
+                       lecturer reset is gone for its student (410)
 
 Ownership is enforced in the handler (not as a pure Depends) because the
 session_id usually arrives in the request body, which a dependency can't see
@@ -123,18 +124,27 @@ def is_teacher(user: dict) -> bool:
     return user.get("role") == "teacher"
 
 
+# The answer to a student about a session the lecturer reset (backend/resets.py).
+RESET_GONE = "Your lecturer reset this exercise. Sign in again to start it from the beginning."
+
+
 def require_owns_session(session_id: str, user: dict) -> dict:
-    """404 if the session is unknown, 403 if it belongs to another student.
-    Teachers pass for any session. Returns the session row."""
+    """404 if the session is unknown, 403 if it belongs to another student,
+    410 to its student when the lecturer reset it (backend/resets.py): the
+    student's clients can't read or add to it any more. Teachers pass for any
+    session. Returns the session row."""
     with db.conn() as c:
         row = c.execute(
-            "SELECT id, user_id, exercise, mode, variant, course_id FROM sessions WHERE id = ?",
+            "SELECT id, user_id, exercise, mode, variant, course_id, reset_at FROM sessions WHERE id = ?",
             (session_id,),
         ).fetchone()
     if row is None:
         raise HTTPException(404, "Unknown session")
-    if not is_teacher(user) and row["user_id"] != user["id"]:
-        raise HTTPException(403, "Not your session")
+    if not is_teacher(user):
+        if row["user_id"] != user["id"]:
+            raise HTTPException(403, "Not your session")
+        if row["reset_at"]:
+            raise HTTPException(410, RESET_GONE)
     return dict(row)
 
 

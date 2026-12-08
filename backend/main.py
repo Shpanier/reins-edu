@@ -35,6 +35,7 @@ from backend.routes import (
     plugin,
     probes,
     proctor,
+    resets as reset_routes,
     review,
     sessions,
     setup as setup_routes,
@@ -175,6 +176,7 @@ app.include_router(step_routes.router, prefix="/api")
 app.include_router(pacing_routes.router, prefix="/api")
 app.include_router(transcript_routes.router, prefix="/api")
 app.include_router(my_work_routes.router, prefix="/api")
+app.include_router(reset_routes.router, prefix="/api")
 app.include_router(terminal_routes.router, prefix="/api")
 app.include_router(trace_routes.router, prefix="/api")
 app.include_router(course_routes.router, prefix="/api")

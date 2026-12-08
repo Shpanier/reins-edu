@@ -62,12 +62,14 @@ def start_session(req: StartSessionRequest, user: dict = Depends(deps.current_us
         # exercise's resume_minutes (0 = however old). Default: always for a
         # class-paced lab, which outlasts a break; otherwise 30 minutes, the
         # dashboard's "active" window, so a refresh doesn't spawn duplicate rows.
+        # A session the lecturer reset is never resumed (backend/resets.py): the
+        # student starts the exercise from scratch.
         minutes = resume_minutes(exercise)
         recent = f"AND last_active_at >= datetime('now', '-{minutes} minutes')" if minutes else ""
         existing = c.execute(
             f"""
             SELECT id, mode, variant FROM sessions
-            WHERE user_id = ? AND exercise = ?
+            WHERE user_id = ? AND exercise = ? AND reset_at IS NULL
               {recent}
             ORDER BY last_active_at DESC LIMIT 1
             """,
