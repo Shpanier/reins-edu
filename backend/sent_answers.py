@@ -140,10 +140,11 @@ def recipients(exercise_id: str, session_ids: Optional[list[str]] = None, user_i
 
 
 def send(exercise_id: str, n: Optional[int], kind: str, text: str, sessions: list[dict[str, Any]],
-         by: Optional[int] = None, question: str = "") -> dict[str, Any]:
+         by: Optional[int] = None, question: str = "", auto: bool = False) -> dict[str, Any]:
     """Deliver the answer to each session. Returns {"sent", "skipped", "students"}:
     skipped = sessions of an exercise that keeps no chat transcript (it is still
-    in their messages and recorded)."""
+    in their messages and recorded). auto: the plan sent it, for a step it skipped
+    (backend/plans.py)."""
     if kind not in KINDS:
         raise ValueError(f"Unknown kind {kind!r} (use {', '.join(KINDS)})")
     body = (text or "").strip()
@@ -169,9 +170,9 @@ def send(exercise_id: str, n: Optional[int], kind: str, text: str, sessions: lis
         with db.conn() as c:
             c.execute("INSERT INTO messages (session_id, role, body, mode_at_time, answer_level) "
                       "VALUES (?, 'assistant', ?, ?, 'sent')", (s["id"], note, s["mode"]))
-            c.execute("INSERT INTO sent_answers (session_id, exercise, step, kind, question, text, sent_by) "
-                      "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                      (s["id"], exercise_id, n, kind, question or None, note, by))
+            c.execute("INSERT INTO sent_answers (session_id, exercise, step, kind, question, text, sent_by, auto) "
+                      "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                      (s["id"], exercise_id, n, kind, question or None, note, by, 1 if auto else 0))
         if keep:
             transcript.record(s["id"], "tutor", note, kind="text", origin="server")
             sent += 1
@@ -187,7 +188,7 @@ def sent_for(session_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
         return {}
     with db.conn() as c:
         rows = c.execute(
-            f"SELECT session_id, exercise, step, kind, question, created_at FROM sent_answers "
+            f"SELECT session_id, exercise, step, kind, question, auto, created_at FROM sent_answers "
             f"WHERE session_id IN ({','.join('?' * len(session_ids))}) ORDER BY id DESC", session_ids).fetchall()
     out: dict[str, list[dict[str, Any]]] = {}
     for r in rows:
@@ -196,5 +197,6 @@ def sent_for(session_ids: list[str]) -> dict[str, list[dict[str, Any]]]:
         except KeyError:
             lbl = str(r["step"] or "")
         out.setdefault(r["session_id"], []).append(
-            {"step": r["step"], "label": lbl, "kind": r["kind"], "question": r["question"], "at": r["created_at"]})
+            {"step": r["step"], "label": lbl, "kind": r["kind"], "question": r["question"],
+             "auto": bool(r["auto"]), "at": r["created_at"]})
     return out

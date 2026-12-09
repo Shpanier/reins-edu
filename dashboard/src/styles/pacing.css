@@ -204,3 +204,8 @@
 .vc-class-strip__bar > span { display: block; height: 100%; background: var(--c-text); }
 .vc-class-strip__step[data-open="false"] .vc-class-strip__bar { background: none; border: 1px dashed var(--c-border-strong); }
 .vc-class-strip__step[data-open="false"] .vc-class-strip__bar > span { display: none; }
+
+/* A step out of the class's path (backend/plans.py): removed is struck through, skipped is dashed. */
+.vc-pacing-chip[data-out] { opacity: .55; }
+.vc-pacing-chip[data-out="removed"] .vc-pacing-chip__label { text-decoration: line-through; }
+.vc-pacing-chip[data-out="skipped"] { border-style: dashed; }

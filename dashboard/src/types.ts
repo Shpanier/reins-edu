@@ -1,3 +1,62 @@
+/** Taking steps out on the fly (backend/plans.py). */
+export type PlanMode = "removed" | "skipped";
+export type PointsMode = "rescale" | "zero" | "full";
+export type IfRemoved = "remove" | "send_result" | "core";
+
+export interface PlanStep {
+  n: number;
+  label: string;
+  title: string;
+  needs: { n: number; label: string; uses: string }[];
+  used_by: number[];
+  if_removed: IfRemoved;
+  points: { output: number; questions: number };
+}
+
+export interface PlanGrading {
+  total: number;
+  possible: number;
+  granted: number;
+  scale: number;
+  out: { n: number; label: string; mode: PlanMode; points_mode: PointsMode; points: number }[];
+}
+
+export interface PlanStudent {
+  user_id: number;
+  username: string;
+  session_id: string;
+  step: number | null;
+  out: Record<string, PlanMode>;
+  grading: PlanGrading;
+}
+
+export interface PlanCourse {
+  course_id: string;
+  name: string;
+  students: PlanStudent[];
+  out: Record<string, { mode: PlanMode; points_mode: PointsMode }>;
+  grading: PlanGrading;
+}
+
+export interface PlanView {
+  exercise_id: string;
+  steps: PlanStep[];
+  courses: PlanCourse[];
+}
+
+export interface PlanImpact {
+  steps: { n: number; label: string; if_removed: IfRemoved }[];
+  dependents: { n: number; label: string; title: string; needs: { n: number; label: string; uses: string }[] }[];
+  core: number[];
+  suggested: Record<string, PlanMode>;
+}
+
+/** Who a change of the plan is for: a class, or these students. */
+export interface PlanWho {
+  course_id?: string;
+  user_ids?: number[];
+}
+
 /** What can be sent as the exact answer (backend/sent_answers.py). */
 export type AnswerKind = "question" | "result" | "solution" | "text";
 
@@ -18,6 +77,8 @@ export interface SentAnswer {
   step: number | null;
   label: string;
   kind: AnswerKind;
+  /** Sent by the plan, for a step it skipped. */
+  auto?: boolean;
   question?: string | null;
   at: string;
 }
@@ -686,6 +747,8 @@ export interface PacingAnswer {
 export interface PacingStudent {
   session_id: string;
   username: string;
+  /** Steps out of this student's path (theirs and their class's): step number -> how. */
+  out?: Record<string, PlanMode>;
   current: number;
   current_label: string | null;
   last_active_at: string;
@@ -708,6 +771,8 @@ export interface PacingStudent {
 export interface PacingCourse {
   course_id: string;
   name: string;
+  /** Steps out of this class's path (backend/plans.py): step number -> how. */
+  out?: Record<string, PlanMode>;
   released: number;
   members: number | null;
   students: PacingStudent[];

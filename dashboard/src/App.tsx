@@ -5,6 +5,7 @@ import { ExerciseHeader } from "./components/ExerciseHeader";
 import { StudentGrid, type StudentHandlers } from "./components/StudentGrid";
 import { AskThemModal } from "./components/AskThemModal";
 import { SendAnswerModal, type AnswerTarget } from "./components/SendAnswerModal";
+import { StepsPlanModal, type PlanTarget } from "./components/StepsPlanModal";
 import { ChatViewModal } from "./components/ChatViewModal";
 import { ProctorBanner } from "./components/ProctorBanner";
 import { ProctorLogModal } from "./components/ProctorLogModal";
@@ -101,6 +102,8 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
   const [askingSessionId, setAskingSessionId] = useState<string | null>(null);
   // The send-the-exact-answer dialog (components/SendAnswerModal.tsx): its exercise and who it opened on.
   const [answering, setAnswering] = useState<(AnswerTarget & { exerciseId: string }) | null>(null);
+  // The steps dialog (components/StepsPlanModal.tsx): take steps out of a class's or a student's path.
+  const [planning, setPlanning] = useState<(PlanTarget & { exerciseId: string }) | null>(null);
   const [viewingSessionId, setViewingSessionId] = useState<string | null>(null);
   const [proctorSessionId, setProctorSessionId] = useState<string | null>(null);
   const [submissionsSessionId, setSubmissionsSessionId] = useState<string | null>(null);
@@ -250,6 +253,12 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
       refreshStudents();
     },
     onAskThem: openFor(setAskingSessionId),
+    onPlan: ({ student, courseId }) => {
+      const exerciseId = student?.exercise || liveId;
+      if (!exerciseId) return;
+      setPlanning({ exerciseId, courseId,
+        student: student ? { session_id: student.session_id, username: student.username } : undefined });
+    },
     onSendAnswer: ({ student, courseId, step }) => {
       const exerciseId = student?.exercise || liveId;
       if (!exerciseId) return;
@@ -423,6 +432,10 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
               refreshStudents();
             }}
           />
+        )}
+        {planning && (
+          <StepsPlanModal exerciseId={planning.exerciseId} target={planning}
+                          onClose={() => setPlanning(null)} onChanged={refreshStudents} />
         )}
         {answering && (
           <SendAnswerModal exerciseId={answering.exerciseId} target={answering}

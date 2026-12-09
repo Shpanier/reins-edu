@@ -53,7 +53,9 @@ FILES_DIR = "files"
 # checks a pasted output must pass (backend/pacing.py); solution: the guided
 # solution, for the lecturer only (see SOLUTION_KEYS).
 TEACHER_STEP_KEYS = ("expected", "expected_output", "os_check", "evidence", "questions",
-                     "expect_output", "quiz", "solution")
+                     "expect_output", "quiz", "solution",
+                     # What a step needs, what taking it out means, its points (backend/plans.py).
+                     "needs", "if_removed", "points")
 # A step's guided solution (teacher.yaml), the lecturer's preparation for class:
 #   source: document | model   the lecturer's file had the solution, or the model wrote it
 #   checked: true | false      the output in `path` passes the step's expect_output checks
@@ -234,6 +236,8 @@ def validate_package(path: Path) -> dict[str, Any]:
             if bare:
                 warnings.append(f"step {i}: put code names in backticks so the chat lays out the Hebrew "
                                 f"right-to-left: {', '.join(sorted(bare)[:5])}")
+    from backend import plans  # plans imports pacing and exercises; avoids a cycle at import
+    errors.extend(plans.deps_problems(ex))
     # A Codespace is the same Linux for everyone: no Windows/macOS differences.
     lint = [] if ex.get("workspace") == "codespace" else portability.lint_exercise(
         ex, set(terminal.policy_for(ex)["allow"]))
@@ -522,6 +526,37 @@ def write_back(current: dict[str, Any], payload: dict[str, Any]) -> None:
     if teacher:
         with t_path.open("w", encoding="utf-8") as f:
             rt.dump(teacher, f)
+
+
+def write_step_keys(current: dict[str, Any], n: int, updates: dict[str, Any]) -> None:
+    """Write teacher-only keys of step n into the package's teacher.yaml (a value of None
+    removes the key). The previous file is kept in exercises/.previous/."""
+    folder = Path(current["package_dir"])
+    rt = _rt_yaml()
+    t_path = folder / TEACHER_FILE
+    teacher = rt.load(t_path.read_text(encoding="utf-8")) if t_path.is_file() else None
+    if teacher is None:
+        from ruamel.yaml.comments import CommentedMap
+        teacher = CommentedMap()
+    count = len(current.get("steps") or [])
+    t_steps = _teacher_list(teacher.get("steps"), count)
+    t_steps = list(t_steps) + [None] * (count - len(t_steps))
+    item = t_steps[n - 1] or {}
+    for k, v in updates.items():
+        if k not in TEACHER_STEP_KEYS:
+            raise ValueError(f"not a teacher key: {k}")
+        if v is None:
+            item.pop(k, None)
+        else:
+            item[k] = v
+    t_steps[n - 1] = item
+    teacher["steps"] = [s or {} for s in t_steps]
+    keep = stamped(exercises_dir() / ".previous", folder.name)
+    keep.mkdir(parents=True, exist_ok=True)
+    if t_path.is_file():
+        shutil.copy2(t_path, keep / t_path.name)
+    with t_path.open("w", encoding="utf-8") as f:
+        rt.dump(teacher, f)
 
 
 def _source_index(step: dict[str, Any], i: int, count: int) -> Optional[int]:

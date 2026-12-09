@@ -142,9 +142,25 @@ CREATE TABLE IF NOT EXISTS sent_answers (
     question     TEXT,                              -- kind 'question': the question it answers
     text         TEXT NOT NULL,                     -- what the student got, first line included
     sent_by      INTEGER,
+    auto         INTEGER NOT NULL DEFAULT 0,        -- 1: sent by the plan, for a step skipped (backend/plans.py)
     created_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_sent_answers_session ON sent_answers(session_id);
+
+-- Steps taken out of the path of a class or a student (backend/plans.py).
+CREATE TABLE IF NOT EXISTS step_plans (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    exercise     TEXT NOT NULL,
+    course_id    TEXT,                              -- a class ('' = outside every course); NULL with user_id
+    user_id      INTEGER,                           -- one student; NULL for a class
+    step         INTEGER NOT NULL,
+    mode         TEXT NOT NULL,                     -- 'removed' | 'skipped' (its result is sent)
+    points_mode  TEXT NOT NULL DEFAULT 'rescale',   -- 'rescale' | 'zero' | 'full'
+    created_by   INTEGER,
+    created_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    undone_at    TEXT                               -- put back
+);
+CREATE INDEX IF NOT EXISTS idx_step_plans_exercise ON step_plans(exercise);
 
 -- Step-by-step labs: a pair writes "Done with step N", the answer waits here
 -- until the teacher approves (next step is released) or sends it back.
@@ -465,6 +481,8 @@ def init_schema() -> None:
             "cached": "INTEGER NOT NULL DEFAULT 0",  # 1: served from answer_cache, no LLM call
         })
         _add_missing_columns(c, "pending_reviews", {"closed_at": "TEXT"})
+        # An answer the plan sent by itself, for a step it skipped (backend/plans.py).
+        _add_missing_columns(c, "sent_answers", {"auto": "INTEGER NOT NULL DEFAULT 0"})
         # When a dashboard-made exercise (or the edit of a bundled one) last changed.
         _add_missing_columns(c, "exercises", {"updated_at": "TEXT"})
         # A question the teacher can't read (neither Hebrew nor English): its

@@ -1,5 +1,11 @@
 import type {
   AnswerStep,
+  IfRemoved,
+  PlanImpact,
+  PlanMode,
+  PlanView,
+  PlanWho,
+  PointsMode,
   SendAnswerBody,
   ActiveExercise,
   AddedStudent,
@@ -485,6 +491,25 @@ export const api = {
       `/api/exercises/${encodeURIComponent(exerciseId)}/answers/send`,
       { method: "POST", body: JSON.stringify(body) },
     ),
+  /** The steps' dependencies, and what is out of whose path (backend/plans.py). */
+  plan: (exerciseId: string) => j<PlanView>(`/api/exercises/${encodeURIComponent(exerciseId)}/plan`),
+  planImpact: (exerciseId: string, steps: number[]) =>
+    j<PlanImpact>(`/api/exercises/${encodeURIComponent(exerciseId)}/plan/impact`,
+      { method: "POST", body: JSON.stringify({ steps }) }),
+  /** Take steps out of the path of a class or of these students. */
+  takeOut: (exerciseId: string, body: PlanWho & { steps: number[]; mode: PlanMode; points_mode: PointsMode }) =>
+    j<{ students: number; moved: number; results_sent: number }>(
+      `/api/exercises/${encodeURIComponent(exerciseId)}/plan`, { method: "POST", body: JSON.stringify(body) }),
+  /** Put steps back for a class or for these students. */
+  putBack: (exerciseId: string, body: PlanWho & { steps: number[] }) =>
+    j<{ restored: number }>(`/api/exercises/${encodeURIComponent(exerciseId)}/plan/restore`,
+      { method: "POST", body: JSON.stringify(body) }),
+  /** Save a step's dependencies into the package. */
+  setStepDeps: (exerciseId: string, n: number,
+                body: { needs?: { step: number | string; uses: string }[]; if_removed?: IfRemoved;
+                        points?: { output: number; questions: number } }) =>
+    j<unknown>(`/api/exercises/${encodeURIComponent(exerciseId)}/steps/${n}/deps`,
+      { method: "PUT", body: JSON.stringify(body) }),
   /** Who has work in the exercise, and the work reset earlier (backend/resets.py). */
   resetOverview: (exerciseId: string) =>
     j<ResetOverview>(`/api/exercises/${encodeURIComponent(exerciseId)}/resets`),

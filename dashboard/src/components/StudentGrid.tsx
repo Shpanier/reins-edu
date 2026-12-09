@@ -1,7 +1,7 @@
 import "../styles/students.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  AppWindow, Ban, BookCheck, ChevronDown, CircleHelp, ClipboardPaste, FileUp, Hourglass, MessagesSquare, Minimize2,
+  AppWindow, Ban, BookCheck, ChevronDown, ListChecks, CircleHelp, ClipboardPaste, FileUp, Hourglass, MessagesSquare, Minimize2,
   MonitorCheck,
   MonitorOff, MonitorX, RotateCcw, Search, SquareTerminal, TriangleAlert, Users, Video, WifiOff,
 } from "lucide-react";
@@ -33,6 +33,8 @@ export interface StudentHandlers {
   onReset?: (s: Student) => void;
   /** Send the exact answer (components/SendAnswerModal.tsx): this student, or (no student) a class. */
   onSendAnswer?: (target: { student?: Student; courseId?: string; step?: number | null }) => void;
+  /** Take steps out of the path (components/StepsPlanModal.tsx): this student, or (no student) a class. */
+  onPlan?: (target: { student?: Student; courseId?: string }) => void;
 }
 
 interface Props {
@@ -340,7 +342,7 @@ export function StudentSignals({ s, plugin, showVersion, paramLabels }: {
             // The exact answers the lecturer sent (backend/sent_answers.py): a flag for grading.
             <span className="vc-badge vc-badge--warning" title={t("saFlagTitle")}>
               <BookCheck aria-hidden="true" />
-              {t("saFlag", { list: sent.map((a) => `${a.label} ${t(SENT_SHORT[a.kind])}`).join(", ") })}
+              {t("saFlag", { list: sent.map((a) => `${a.label} ${t(SENT_SHORT[a.kind])}${a.auto ? ` ${t("spAutoSent")}` : ""}`).join(", ") })}
             </span>
           )}
           {pastes > 0 && (
@@ -416,6 +418,12 @@ export function StudentActions({ s, handlers }: { s: Student; handlers: StudentH
       {handlers.onSendAnswer && (
         <Button size="sm" icon={<BookCheck />} title={t("saBtnTitle")} onClick={() => handlers.onSendAnswer?.({ student: s })}>
           {t("saBtn")}
+        </Button>
+      )}
+      {handlers.onPlan && (
+        <Button size="sm" variant="quiet" icon={<ListChecks />} title={t("spStudentBtnTitle")}
+                onClick={() => handlers.onPlan?.({ student: s })}>
+          {t("spStudentBtn")}
         </Button>
       )}
       {handlers.onReset && (

@@ -143,7 +143,7 @@ export function SendAnswerModal({ exerciseId, target, onClose, onSent }: {
           </FormField>
 
           <div>
-            <div className="u-sm u-bold u-mb-6" id={whatId}>{t("saWhat")}</div>
+            <div className="u-sm u-bold u-mb-4" id={whatId}>{t("saWhat")}</div>
             <div className="vc-segmented" role="group" aria-labelledby={whatId}>
               {KINDS.map(({ kind: k, label }) => (
                 <button key={k} type="button" aria-pressed={kind === k} disabled={!has(k)}
@@ -170,7 +170,7 @@ export function SendAnswerModal({ exerciseId, target, onClose, onSent }: {
           </FormField>
 
           <div>
-            <div className="u-sm u-bold u-mb-6" id={whoId}>{t("saTo")}</div>
+            <div className="u-sm u-bold u-mb-4" id={whoId}>{t("saTo")}</div>
             <div className="vc-segmented" role="group" aria-labelledby={whoId}>
               {target.student && (
                 <button type="button" aria-pressed={who === "student"} onClick={() => setWho("student")}>

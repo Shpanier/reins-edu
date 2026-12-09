@@ -595,6 +595,8 @@ def finish(session: dict[str, Any], ex: dict[str, Any], n: int, output: str) -> 
             quiz = _complete(c, ex, sid, cur)
     if held:
         return {"status": "missing", "missing": missing, "state": state(session, ex)}
+    from backend import plans  # plans imports pacing; avoids a cycle at import
+    plans.settle(ex, sid)  # steps out of their path that they just came to: passed, and the results sent
     if is_exam:
         return {"status": "done", "ok": None, "missing": [], "quiz": quiz, "state": state(session, ex),
                 "exam": True, "recorded": bool(rules)}
@@ -699,14 +701,17 @@ def move_to(ex: dict[str, Any], session_id: str, course_id: Optional[str], n: in
     else:
         out = steps.reset_to(session_id, n, move_note(ex, n, "again"), again=True)
         how = "again"
+    from backend import plans  # plans imports pacing; avoids a cycle at import
+    plans.settle(ex, session_id)
     return {**out, "how": how}
 
 
 def _current(c, session_id: str) -> int:
     """steps.current_step inside an open transaction."""
+    from backend import plans  # plans imports pacing; avoids a cycle at import
     row = c.execute("SELECT MAX(step) AS s FROM step_checks WHERE session_id = ? "
                     f"AND status IN {steps.PASSED_SQL}", (session_id,)).fetchone()
-    return (row["s"] or 0) + 1
+    return plans.past_out((row["s"] or 0) + 1, plans.out_steps(session_id, c))
 
 
 def _skipped_steps(checks) -> set[int]:
@@ -765,8 +770,10 @@ def overview(ex: dict[str, Any]) -> dict[str, Any]:
         "quiz_approved": sum(1 for q in quiz if q["step"] == n and q["approved"]),
     } for n, st in enumerate(steps.steps_of(ex), 1)]
 
+    from backend import plans  # plans imports pacing; avoids a cycle at import
     courses = []
     with db.conn() as c:
+        plan_rows = plans._entries(c, eid)
         for cid, name in _courses_of(c, eid):
             latest = {r["user_id"]: r for r in _latest_sessions(c, eid, cid)}
             members = (c.execute("SELECT COUNT(*) AS n FROM course_members WHERE course_id = ?",
@@ -785,7 +792,10 @@ def overview(ex: dict[str, Any]) -> dict[str, Any]:
                     "review_status, auto_why, answered_at "
                     "FROM probes WHERE session_id = ? AND quiz_key IS NOT NULL ORDER BY id",
                     (r["id"],)).fetchall()
-                cur = (max((k["step"] for k in checks if k["status"] in steps.PASSED), default=0)) + 1
+                # Past the steps out of this student's path (backend/plans.py).
+                out = plans.out_for(plan_rows, cid, r["user_id"]) if plan_rows else {}
+                cur = plans.past_out((max((k["step"] for k in checks if k["status"] in steps.PASSED),
+                                          default=0)) + 1, out)
                 waiting = [k for k in checks if k["status"] == "waiting" and k["step"] == cur]
                 students.append({
                     "session_id": r["id"],
@@ -797,6 +807,8 @@ def overview(ex: dict[str, Any]) -> dict[str, Any]:
                     "released_to": (own["released_to"] or None) if own else None,
                     # Steps the teacher moved them past without doing them.
                     "skipped": [label(ex, k["step"]) for k in checks if k["status"] == "skipped"],
+                    # Steps out of this student's path (backend/plans.py): {step: removed | skipped}.
+                    "out": {n: e["mode"] for n, e in out.items()},
                     "quiz_pending": sum(1 for q in quiz_rows if q["status"] == "pending"),
                     # Quiz answers graded too low: the teacher decides (review_answer).
                     "quiz_review": sum(1 for q in quiz_rows if q["review_status"] == "waiting"),
@@ -829,6 +841,8 @@ def overview(ex: dict[str, Any]) -> dict[str, Any]:
             courses.append({
                 "course_id": cid,
                 "name": name,
+                # Steps out of this class's path (backend/plans.py): {step: removed | skipped}.
+                "out": {n: e["mode"] for n, e in plans.out_for(plan_rows, cid, None).items()},
                 "released": released(ex, cid),
                 "members": members,
                 "students": students,

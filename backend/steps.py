@@ -58,13 +58,16 @@ PASSED_SQL = "(" + ", ".join(f"'{s}'" for s in PASSED) + ")"
 
 
 def current_step(session_id: str) -> int:
-    """1-based step the session is working on = highest approved (or skipped) step + 1."""
+    """1-based step the session is working on = highest approved (or skipped) step + 1,
+    and past the steps the lecturer took out of its path (backend/plans.py)."""
+    from backend import plans  # plans imports steps; avoids a cycle at import
     with db.conn() as c:
         row = c.execute(
             f"SELECT MAX(step) AS s FROM step_checks WHERE session_id = ? AND status IN {PASSED_SQL}",
             (session_id,),
         ).fetchone()
-    return (row["s"] or 0) + 1
+        out = plans.out_steps(session_id, c)
+    return plans.past_out((row["s"] or 0) + 1, out)
 
 
 def current_step_for_user(user_id: int, exercise_id: str) -> int:

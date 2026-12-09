@@ -33,6 +33,7 @@ from backend.routes import (
     my_work as my_work_routes,
     notifications as notification_routes,
     pacing as pacing_routes,
+    plans as plan_routes,
     plugin,
     probes,
     proctor,
@@ -184,6 +185,7 @@ app.include_router(course_routes.router, prefix="/api")
 app.include_router(report_routes.router, prefix="/api")
 app.include_router(broadcast_routes.router, prefix="/api")
 app.include_router(answer_routes.router, prefix="/api")
+app.include_router(plan_routes.router, prefix="/api")
 app.include_router(setup_routes.router, prefix="/api")
 app.include_router(notification_routes.router, prefix="/api")
 app.include_router(update_routes.router, prefix="/api")

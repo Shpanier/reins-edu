@@ -334,6 +334,33 @@ def _upsert(payload: dict[str, Any]) -> dict[str, Any]:
     return stored
 
 
+def set_step_keys(exercise_id: str, n: int, updates: dict[str, Any]) -> dict[str, Any]:
+    """Change teacher-only keys of step n (backend/plans.py: needs, if_removed, points;
+    None removes one). Checked first; a package's teacher.yaml is written and the package
+    loaded again. Raises KeyError (no such exercise) or ValueError (a problem)."""
+    import copy
+    from backend import plans  # plans imports exercises; avoids a cycle at import
+    if exercise_id not in _LOADED:
+        raise KeyError(exercise_id)
+    ex = _LOADED[exercise_id]
+    total = len(ex.get("steps") or [])
+    if not 1 <= n <= total:
+        raise ValueError(f"No step {n} (the exercise has {total})")
+    if exercise_id not in _PACKAGE_IDS:
+        raise ValueError("Only an exercise installed as a package keeps its steps' dependencies")
+    trial = copy.deepcopy(ex)
+    for k, v in updates.items():
+        if v is None:
+            trial["steps"][n - 1].pop(k, None)
+        else:
+            trial["steps"][n - 1][k] = v
+    problems = plans.deps_problems(trial)
+    if problems:
+        raise ValueError("; ".join(problems))
+    packages.write_step_keys(ex, n, updates)
+    return reload_package(exercise_id)
+
+
 def set_faq(exercise_id: str, entries: list[dict[str, Any]]) -> None:
     """Replace an exercise's question bank (backend/bank.py entries) and persist
     it: a package's faq.yaml (its folder is the source of truth); for a

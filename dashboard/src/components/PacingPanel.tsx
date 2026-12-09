@@ -2,7 +2,7 @@ import "../styles/pacing.css";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertTriangle, BookCheck, Check, CheckCircle2, ChevronDown, FastForward, Gauge, HelpCircle, Hourglass, Info, Lock,
+  AlertTriangle, BookCheck, Check, ListChecks, CheckCircle2, ChevronDown, FastForward, Gauge, HelpCircle, Hourglass, Info, Lock,
   LockOpen,
   PenLine, Search, Undo2, User, Users,
 } from "lucide-react";
@@ -363,6 +363,13 @@ export function PacingPanel({ exerciseId, quizSlot, stripSlot, live = [], handle
               {t("saClassBtn")}
             </Button>
           )}
+          {handlers?.onPlan && (
+            // Take steps out of this class's path, or put them back (components/StepsPlanModal.tsx).
+            <Button size="sm" icon={<ListChecks />} title={t("spBtnTitle")}
+                    onClick={() => handlers.onPlan?.({ courseId: course.course_id })}>
+              {t("spBtn")}
+            </Button>
+          )}
         </div>
       </div>
 
@@ -388,7 +395,8 @@ export function PacingPanel({ exerciseId, quizSlot, stripSlot, live = [], handle
           const tip = t("pcChipTip", { label: s.label, title: s.title, state, done, here })
             + (unapproved > 0 ? ` ${t("pcChipQuiz", { n: unapproved })}` : "");
           return (
-            <li key={s.n} className="vc-pacing-chip" data-state={open ? "open" : next ? "next" : "closed"} title={tip} dir={dir}>
+            <li key={s.n} className="vc-pacing-chip" data-state={open ? "open" : next ? "next" : "closed"} title={tip} dir={dir}
+                data-out={course.out?.[s.n] ?? undefined}>
               <span className="u-sr">{tip}</span>
               <span className="vc-pacing-chip__label" aria-hidden="true" dir="ltr">{!open && <Lock />}{s.label}</span>
               <span className="vc-pacing-chip__counts" aria-hidden="true" dir="ltr">

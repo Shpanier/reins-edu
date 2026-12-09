@@ -11,11 +11,23 @@ import statistics
 from collections import Counter
 from typing import Any, Optional
 
-from backend import db, environment, sent_answers, steps
+from backend import db, environment, exercises, plans, sent_answers, steps
 
 
 def _local_date_sql(col: str) -> str:
     return f"date({col}, 'localtime')"
+
+
+def _plan_of(s: dict) -> Optional[dict]:
+    """The steps out of a session's path and how its grade's total counts them; None when
+    the exercise has neither points nor steps out."""
+    try:
+        ex = exercises.get(s["exercise"])
+    except KeyError:
+        return None
+    out = plans.out_steps(s["id"])
+    g = plans.grading(ex, out)
+    return g if out or g["total"] else None
 
 
 def session_report(exercise_id: Optional[str] = None, course_id: Optional[str] = None,
@@ -119,6 +131,8 @@ def session_report(exercise_id: Optional[str] = None, course_id: Optional[str] =
             "terminal_lines": sum(1 for t in terminal if t["session_id"] == sid),
             "blocked": sum(1 for t in terminal if t["session_id"] == sid and not t["allowed"]),
             "answers_sent": [{"step": a["label"], "kind": a["kind"], "at": a["at"]} for a in sent.get(sid, [])],
+            # Steps out of this student's path and the grade's total (backend/plans.py), when there is one.
+            "plan": _plan_of(s),
         })
 
     report: dict[str, Any] = {
