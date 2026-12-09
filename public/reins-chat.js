@@ -462,6 +462,117 @@
     if (yes) first.classList.add("reins-answer__label");
   };
 
+  // Parts that fold away (the lecturer's request: a long exam gets messy). A part is a
+  // step's message (REINS writes its first line as "### שלב <label> · <title>",
+  // backend/pacing.py step_text) and every message after it, up to the next step:
+  // the student's pastes, questions, answers. The opening message (the brief, also
+  // headed by an h3) folds on its own. Its heading is the bar: a click folds or opens
+  // it. When a new step comes, the steps before it fold by themselves; the step in
+  // progress never does, and the brief only when the student folds it. A student's
+  // own choice is kept in the browser, by the heading's text. Only classes and
+  // attributes change here: Chainlit's (React's) nodes stay where they are.
+  const STEP_HEAD = /^(שלב|Step)\s+\S+\s+·/;
+  const FOLD_KEY = "reins_folds";
+  const folds = (() => { try { return JSON.parse(localStorage.getItem(FOLD_KEY) || "{}"); } catch { return {}; } })();
+  const saveFolds = () => { try { localStorage.setItem(FOLD_KEY, JSON.stringify(folds)); } catch { /* not kept */ } };
+  const FOLD_TEXT = {
+    he: { more: (n) => (n ? `מוסתר: השלב ועוד ${n} הודעות` : "מוסתר"), all: "כווצו הכול", none: "פתחו הכול",
+          sheet: "מוסתר: לחצו כדי לפתוח" },
+    en: { more: (n) => (n ? `hidden: the step and ${n} more messages` : "hidden"), all: "Collapse all", none: "Expand all",
+          sheet: "hidden: click to open" },
+  };
+  // The chat's messages, in order (a message nested in another, a tool step, is not one).
+  const chatMessages = () => [...document.querySelectorAll("[data-step-type]")]
+    .filter((el) => !el.parentElement || !el.parentElement.closest("[data-step-type]"));
+  const headOf = (msg) => {
+    if (msg.getAttribute("data-step-type") === "user_message") return null;
+    const box = msg.querySelector(".message-content");
+    const h = box && box.querySelector("h3");
+    if (!h || !h.parentElement || h.parentElement.firstElementChild !== h) return null;
+    return h;
+  };
+  let sections = [];
+  const layOut = () => {
+    const t = FOLD_TEXT[pageLang()];
+    const msgs = chatMessages();
+    sections = [];
+    let sawBrief = false;
+    for (const msg of msgs) {
+      const h = headOf(msg);
+      const isStep = !!h && STEP_HEAD.test((h.textContent || "").trim());
+      const isBrief = !!h && !isStep && !sawBrief && !sections.some((x) => x.step);
+      if (isStep || isBrief) {
+        if (isBrief) sawBrief = true;
+        sections.push({ msg, head: h, step: isStep, key: (h.textContent || "").trim(), rest: [] });
+      } else if (sections.length) {
+        sections[sections.length - 1].rest.push(msg);
+      }
+    }
+    const steps = sections.filter((x) => x.step);
+    const current = steps[steps.length - 1];
+    for (const sec of sections) {
+      // A brief only owns what comes before the first step if nothing else does: it folds alone.
+      const owned = sec.step ? sec.rest : [];
+      const chosen = folds[sec.key];
+      const closed = chosen ? chosen === "closed" : sec.step && sec !== current;
+      sec.msg.classList.add("reins-sec");
+      sec.msg.classList.toggle("reins-collapsed", closed);
+      sec.head.classList.add("reins-sec-head");
+      sec.head.parentElement.classList.add("reins-sec-root");
+      sec.head.setAttribute("role", "button");
+      sec.head.setAttribute("tabindex", "0");
+      sec.head.setAttribute("aria-expanded", closed ? "false" : "true");
+      // The note under the bar speaks the heading's language, whatever the interface's.
+      const tl = FOLD_TEXT[HE.test(sec.key) ? "he" : "en"];
+      sec.head.setAttribute("data-reins-more", sec.step ? tl.more(owned.length) : tl.sheet);
+      for (const m of sec.rest) m.classList.toggle("reins-folded", closed && owned.includes(m));
+    }
+    let bar = document.querySelector(".reins-fold-all");
+    if (!bar && sections.length) {
+      bar = document.createElement("div");
+      bar.className = "reins-fold-all";
+      for (const act of ["all", "none"]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.act = act;
+        bar.appendChild(b);
+      }
+      document.body.appendChild(bar);
+    }
+    if (bar) {
+      bar.hidden = !sections.length;
+      bar.dir = pageLang() === "he" ? "rtl" : "ltr";
+      bar.querySelector('[data-act="all"]').textContent = t.all;
+      bar.querySelector('[data-act="none"]').textContent = t.none;
+    }
+  };
+  const toggleSection = (head) => {
+    const sec = sections.find((x) => x.head === head);
+    if (!sec) return;
+    folds[sec.key] = sec.msg.classList.contains("reins-collapsed") ? "open" : "closed";
+    saveFolds();
+    layOut();
+  };
+  document.addEventListener("click", (e) => {
+    const t = e.target instanceof Element ? e.target : null;
+    const bar = t && t.closest(".reins-fold-all button");
+    if (bar) {
+      const steps = sections.filter((x) => x.step);
+      const current = steps[steps.length - 1];
+      // Collapse all: everything but the step in progress. Expand all: everything.
+      for (const sec of sections) folds[sec.key] = bar.dataset.act === "none" || sec === current ? "open" : "closed";
+      saveFolds();
+      layOut();
+      return;
+    }
+    const head = t && t.closest(".reins-sec-head");
+    if (head && !String(window.getSelection() || "")) toggleSection(head);
+  });
+  document.addEventListener("keydown", (e) => {
+    const head = e.target instanceof Element ? e.target.closest(".reins-sec-head") : null;
+    if (head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleSection(head); }
+  });
+
   const scan = () => {
     addAcronym();
     addSignin();
@@ -469,6 +580,7 @@
     addCollege();
     document.querySelectorAll(IN_MESSAGES).forEach(mark);
     document.querySelectorAll(".message-content").forEach(markAnswer);
+    layOut();
     document.querySelectorAll(LABELS).forEach(markLabel);
     document.querySelectorAll("input, textarea").forEach(markField);
   };

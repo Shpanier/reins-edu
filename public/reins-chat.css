@@ -91,6 +91,42 @@ div.bg-accent.rounded-3xl:has(.message-content) .prose :not(pre) > code { backgr
 .dark .message-content.reins-answer { background: rgba(217, 154, 0, .14); }
 .dark .message-content.reins-answer .reins-answer__label { color: #f2c75c; }
 
+/* Parts that fold away (reins-chat.js, layOut): a step's message and what came
+   after it, or the opening message. The step's heading is the bar; folded, only
+   the bar stays, with a note of what is hidden. "Collapse all / Expand all" float
+   at the top of the chat. */
+.reins-sec-head { cursor: pointer; user-select: none; border-radius: 8px; padding: 2px 6px; margin-inline: -6px; }
+.reins-sec-head:hover { background: hsl(var(--accent)); }
+.reins-sec-head:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.reins-sec-head::before {
+  content: "▾"; display: inline-block; width: 1.1em; margin-inline-end: .25em;
+  color: hsl(var(--muted-foreground)); font-size: .8em;
+}
+.reins-collapsed .reins-sec-head::before { content: "◂"; }
+[dir="ltr"].reins-sec-head::before, .reins-collapsed [dir="ltr"].reins-sec-head::before { content: "▾"; }
+.reins-collapsed [dir="ltr"].reins-sec-head::before { content: "▸"; }
+.reins-collapsed .reins-sec-head::after {
+  content: attr(data-reins-more); display: block; margin-top: 2px;
+  font-size: 14px; font-weight: 400; letter-spacing: 0; color: hsl(var(--muted-foreground));
+}
+.reins-collapsed .reins-sec-root > :not(.reins-sec-head) { display: none; }
+.reins-collapsed .message-content + * { display: none; }
+.reins-collapsed .message-content {
+  background: hsl(var(--card)); border: 1px solid hsl(var(--border)); border-radius: 10px; padding: 8px 14px;
+}
+.reins-folded { display: none !important; }
+.reins-fold-all {
+  position: fixed; top: 72px; inset-inline-end: 16px; z-index: 40; display: flex; gap: 6px;
+  padding: 4px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--card));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, .08);
+}
+.reins-fold-all[hidden] { display: none; }
+.reins-fold-all button {
+  padding: 4px 10px; border: 0; border-radius: 7px; background: none; color: hsl(var(--foreground));
+  font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.reins-fold-all button:hover { background: hsl(var(--accent)); }
+
 /* What REINS stands for, under the sign-in heading (added by reins-chat.js). */
 .reins-acronym { margin: 0; font-size: 15px; line-height: 1.4; color: hsl(var(--muted-foreground)); }
 .reins-acronym b { font-weight: 800; color: hsl(var(--primary)); }
