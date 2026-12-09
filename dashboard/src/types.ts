@@ -1,3 +1,39 @@
+/** What can be sent as the exact answer (backend/sent_answers.py). */
+export type AnswerKind = "question" | "result" | "solution" | "text";
+
+/** One step's answers, for the send-answer dialog: its questions with their model
+ *  answers, what a correct result looks like, and its guided solution ("" when the
+ *  package has none). */
+export interface AnswerStep {
+  n: number;
+  label: string;
+  title: string;
+  questions: { i: number; q: string; answer: string }[];
+  result: string;
+  solution: string;
+}
+
+/** One exact answer the lecturer sent a student: a flag for grading. */
+export interface SentAnswer {
+  step: number | null;
+  label: string;
+  kind: AnswerKind;
+  question?: string | null;
+  at: string;
+}
+
+/** Who gets an answer: these sessions, these students, or the whole class of a course. */
+export interface SendAnswerBody {
+  step: number | null;
+  kind: AnswerKind;
+  text: string;
+  question?: string;
+  session_ids?: string[];
+  user_ids?: number[];
+  whole_class?: boolean;
+  course_id?: string;
+}
+
 export interface Student {
   session_id: string;
   username: string;
@@ -7,6 +43,8 @@ export interface Student {
   started_at: string;
   last_active_at: string;
   probe_count: number;
+  /** The exact answers the lecturer sent this student, newest first (backend/sent_answers.py). */
+  sent_answers?: SentAnswer[];
   // How many times the student has pressed "Send to teacher" in the plugin.
   submission_count?: number;
   // Recommended grade summary (present once a teacher has computed one).

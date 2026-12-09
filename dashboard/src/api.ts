@@ -1,4 +1,6 @@
 import type {
+  AnswerStep,
+  SendAnswerBody,
   ActiveExercise,
   AddedStudent,
   AnsweredReview,
@@ -474,6 +476,15 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ course_id: courseId, step }),
     }),
+  /** For each step: its questions' model answers, its correct result, its solution (backend/sent_answers.py). */
+  answerOptions: (exerciseId: string) =>
+    j<{ steps: AnswerStep[] }>(`/api/exercises/${encodeURIComponent(exerciseId)}/answers`),
+  /** Send the exact answer to one student, chosen students, or the whole class. */
+  sendAnswer: (exerciseId: string, body: SendAnswerBody) =>
+    j<{ sent: number; skipped: number; students: string[] }>(
+      `/api/exercises/${encodeURIComponent(exerciseId)}/answers/send`,
+      { method: "POST", body: JSON.stringify(body) },
+    ),
   /** Who has work in the exercise, and the work reset earlier (backend/resets.py). */
   resetOverview: (exerciseId: string) =>
     j<ResetOverview>(`/api/exercises/${encodeURIComponent(exerciseId)}/resets`),

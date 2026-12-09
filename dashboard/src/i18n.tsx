@@ -19,6 +19,7 @@ import { studentsStrings } from "./i18n/students";
 import { notifyStrings } from "./i18n/notify";
 import { signinStrings } from "./i18n/signin";
 import { updatesStrings } from "./i18n/updates";
+import { answersStrings } from "./i18n/answers";
 
 const STRINGS = {
   en: {
@@ -1080,7 +1081,7 @@ const STRINGS = {
 // Every string: the original table above plus one file per area (src/i18n/).
 // New strings go in the area files; a key there replaces one of the same name above.
 const AREAS = [shellStrings, reviewStrings, pacingStrings, coursesStrings, exercisesStrings, studentsStrings,
-  notifyStrings, signinStrings, updatesStrings];
+  notifyStrings, signinStrings, updatesStrings, answersStrings];
 const ALL: Record<Lang, Record<string, string>> = {
   en: Object.assign({}, STRINGS.en, ...AREAS.map((a) => a.en)),
   he: Object.assign({}, STRINGS.he, ...AREAS.map((a) => a.he)),
@@ -1096,7 +1097,8 @@ export type StringKey =
   | keyof typeof studentsStrings.en
   | keyof typeof notifyStrings.en
   | keyof typeof signinStrings.en
-  | keyof typeof updatesStrings.en;
+  | keyof typeof updatesStrings.en
+  | keyof typeof answersStrings.en;
 type Vars = Record<string, string | number>;
 /** The translate function, for passing to helpers and child components. */
 export type Translate = (key: StringKey, vars?: Vars) => string;

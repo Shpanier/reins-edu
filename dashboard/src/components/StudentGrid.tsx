@@ -1,7 +1,8 @@
 import "../styles/students.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
-  AppWindow, Ban, ChevronDown, CircleHelp, ClipboardPaste, FileUp, Hourglass, MessagesSquare, Minimize2, MonitorCheck,
+  AppWindow, Ban, BookCheck, ChevronDown, CircleHelp, ClipboardPaste, FileUp, Hourglass, MessagesSquare, Minimize2,
+  MonitorCheck,
   MonitorOff, MonitorX, RotateCcw, Search, SquareTerminal, TriangleAlert, Users, Video, WifiOff,
 } from "lucide-react";
 import type { ExamState, ParamLabel, Student } from "../types";
@@ -14,6 +15,11 @@ import { textDir } from "../lib/textDir";
 
 type Mode = Student["mode"];
 
+/** The short name of what was sent, on the card's flag. */
+const SENT_SHORT: Record<string, StringKey> = {
+  question: "saShortQuestion", result: "saShortResult", solution: "saShortSolution", text: "saShortText",
+};
+
 /** What the page does for one student: the same buttons on a student card and
  *  on a student's row in the class-pacing panel (App.tsx opens the dialogs). */
 export interface StudentHandlers {
@@ -25,6 +31,8 @@ export interface StudentHandlers {
   onTerminalLog: (s: Student) => void;
   /** Start the exercise from scratch for this student (backend/resets.py). */
   onReset?: (s: Student) => void;
+  /** Send the exact answer (components/SendAnswerModal.tsx): this student, or (no student) a class. */
+  onSendAnswer?: (target: { student?: Student; courseId?: string; step?: number | null }) => void;
 }
 
 interface Props {
@@ -290,7 +298,9 @@ export function StudentSignals({ s, plugin, showVersion, paramLabels }: {
   const terminalAlerts = plugin ? s.terminal_alerts ?? 0 : 0;
   const pastes = plugin ? s.paste_count ?? 0 : 0;
   const grade = plugin && s.recommended_grade != null ? Math.round(s.grade_override ?? s.recommended_grade) : null;
-  const badges = (showVersion && !!s.variant) || s.probe_count > 0 || terminalAlerts > 0 || pastes > 0 || grade != null;
+  const sent = s.sent_answers ?? [];
+  const badges = (showVersion && !!s.variant) || s.probe_count > 0 || terminalAlerts > 0 || pastes > 0 || grade != null
+    || sent.length > 0;
 
   return (
     <>
@@ -325,6 +335,13 @@ export function StudentSignals({ s, plugin, showVersion, paramLabels }: {
           )}
           {terminalAlerts > 0 && (
             <span className="vc-badge vc-badge--danger"><Ban aria-hidden="true" /> {t("blockedN", { n: terminalAlerts })}</span>
+          )}
+          {sent.length > 0 && (
+            // The exact answers the lecturer sent (backend/sent_answers.py): a flag for grading.
+            <span className="vc-badge vc-badge--warning" title={t("saFlagTitle")}>
+              <BookCheck aria-hidden="true" />
+              {t("saFlag", { list: sent.map((a) => `${a.label} ${t(SENT_SHORT[a.kind])}`).join(", ") })}
+            </span>
           )}
           {pastes > 0 && (
             <span className="vc-badge"><ClipboardPaste aria-hidden="true" /> {t("pastesN", { n: pastes })}</span>
@@ -396,6 +413,11 @@ export function StudentActions({ s, handlers }: { s: Student; handlers: StudentH
       <Button size="sm" icon={<CircleHelp />} title={t("sgAskTitle")} onClick={() => handlers.onAskThem(s)}>
         {t("askThem")}
       </Button>
+      {handlers.onSendAnswer && (
+        <Button size="sm" icon={<BookCheck />} title={t("saBtnTitle")} onClick={() => handlers.onSendAnswer?.({ student: s })}>
+          {t("saBtn")}
+        </Button>
+      )}
       {handlers.onReset && (
         <Button size="sm" variant="quiet" icon={<RotateCcw />} title={t("sgResetTitle")}
                 aria-label={t("rsStudentAria", { name: s.username })} onClick={() => handlers.onReset?.(s)}>

@@ -4,6 +4,7 @@ import type { ExerciseSummary, FullExercise, NotificationItem, PendingReview, St
 import { ExerciseHeader } from "./components/ExerciseHeader";
 import { StudentGrid, type StudentHandlers } from "./components/StudentGrid";
 import { AskThemModal } from "./components/AskThemModal";
+import { SendAnswerModal, type AnswerTarget } from "./components/SendAnswerModal";
 import { ChatViewModal } from "./components/ChatViewModal";
 import { ProctorBanner } from "./components/ProctorBanner";
 import { ProctorLogModal } from "./components/ProctorLogModal";
@@ -98,6 +99,8 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
   const [students, setStudents] = useState<Student[]>([]);
   const [studentsLoaded, setStudentsLoaded] = useState(false);
   const [askingSessionId, setAskingSessionId] = useState<string | null>(null);
+  // The send-the-exact-answer dialog (components/SendAnswerModal.tsx): its exercise and who it opened on.
+  const [answering, setAnswering] = useState<(AnswerTarget & { exerciseId: string }) | null>(null);
   const [viewingSessionId, setViewingSessionId] = useState<string | null>(null);
   const [proctorSessionId, setProctorSessionId] = useState<string | null>(null);
   const [submissionsSessionId, setSubmissionsSessionId] = useState<string | null>(null);
@@ -247,6 +250,12 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
       refreshStudents();
     },
     onAskThem: openFor(setAskingSessionId),
+    onSendAnswer: ({ student, courseId, step }) => {
+      const exerciseId = student?.exercise || liveId;
+      if (!exerciseId) return;
+      setAnswering({ exerciseId, courseId, step,
+        student: student ? { session_id: student.session_id, username: student.username } : undefined });
+    },
     onViewChat: openFor(setViewingSessionId),
     onProctorLog: openFor(setProctorSessionId),
     onViewSubmissions: openFor(setSubmissionsSessionId),
@@ -374,6 +383,11 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
               {plugin && <ProctorBanner students={visible} onInspect={setProctorSessionId} />}
               {/* The desk first: what waits for the lecturer, and the question chosen in it. */}
               <ReviewQueue exerciseId={liveId} onViewChat={viewReviewChat} others={deskOthers}
+                           onSendAnswer={(r) => {
+                             const exerciseId = r.exercise_id || liveId;
+                             if (exerciseId) setAnswering({ exerciseId, step: r.step?.n ?? null,
+                               student: { session_id: r.session_id, username: r.username } });
+                           }}
                            onOpenOther={openNotification} focus={focusQuestion} onCount={onQuestionCount} />
               {/* A class-paced lab lists its students once, in the pacing panel, with
                   everything the student cards show; other labs have the cards. */}
@@ -409,6 +423,10 @@ function Dashboard({ onSignOut }: { onSignOut: () => void }) {
               refreshStudents();
             }}
           />
+        )}
+        {answering && (
+          <SendAnswerModal exerciseId={answering.exerciseId} target={answering}
+                           onClose={() => setAnswering(null)} onSent={refreshStudents} />
         )}
         {resetting && liveId && (
           <ResetModal exerciseId={liveId} title={titleOf(liveId)} onClose={() => setResetting(false)}

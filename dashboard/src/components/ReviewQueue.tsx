@@ -1,7 +1,7 @@
 import "../styles/review.css";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  BookOpen, CircleHelp, Inbox, Languages, ListChecks, MapPin, Megaphone, MessagesSquare, PenLine, RefreshCw,
+  BookCheck, BookOpen, CircleHelp, Inbox, Languages, ListChecks, MapPin, Megaphone, MessagesSquare, PenLine, RefreshCw,
   RotateCcw, Send, Sparkles, Trash2,
 } from "lucide-react";
 import { api } from "../api";
@@ -160,10 +160,12 @@ interface RowSpec {
  *  the pacing panel holds), and the question chosen in it on the other, with
  *  the tutor's drafted answers to send as they are or edited. Review mode (the
  *  switch in its head) decides whether questions wait here at all. */
-export function ReviewQueue({ exerciseId, onViewChat, others = [], onOpenOther, focus, onCount }: {
+export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [], onOpenOther, focus, onCount }: {
   exerciseId: string | null;
   /** Open the student's whole chat (the dashboard's chat view) for a card. */
   onViewChat?: (r: PendingReview) => void;
+  /** Send this student the exact answer of the step they are on (components/SendAnswerModal.tsx). */
+  onSendAnswer?: (r: PendingReview) => void;
   /** The other things that wait in this exercise (a step to check, a quiz answer), from the notifications. */
   others?: NotificationItem[];
   /** Open one of `others` where it waits (the pacing panel). */
@@ -516,6 +518,12 @@ export function ReviewQueue({ exerciseId, onViewChat, others = [], onOpenOther, 
             {onViewChat && (
               <Button size="sm" variant="quiet" icon={<MessagesSquare />} className="u-push" onClick={() => onViewChat(r)}>
                 {t("reviewFullChat")}
+              </Button>
+            )}
+            {onSendAnswer && (
+              <Button size="sm" variant="quiet" icon={<BookCheck />} title={t("saBtnTitle")}
+                      className={onViewChat ? undefined : "u-push"} onClick={() => onSendAnswer(r)}>
+                {t("saReviewBtn")}
               </Button>
             )}
           </div>

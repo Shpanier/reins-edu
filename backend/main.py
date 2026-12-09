@@ -20,6 +20,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend import db, deps, exercises, settings, tunnel, updater, updates
 from backend.routes import (
+    answers as answer_routes,
     ask,
     broadcast as broadcast_routes,
     client_config,
@@ -182,6 +183,7 @@ app.include_router(trace_routes.router, prefix="/api")
 app.include_router(course_routes.router, prefix="/api")
 app.include_router(report_routes.router, prefix="/api")
 app.include_router(broadcast_routes.router, prefix="/api")
+app.include_router(answer_routes.router, prefix="/api")
 app.include_router(setup_routes.router, prefix="/api")
 app.include_router(notification_routes.router, prefix="/api")
 app.include_router(update_routes.router, prefix="/api")

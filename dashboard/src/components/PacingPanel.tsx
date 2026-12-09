@@ -2,7 +2,8 @@ import "../styles/pacing.css";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertTriangle, Check, CheckCircle2, ChevronDown, FastForward, Gauge, HelpCircle, Hourglass, Info, Lock, LockOpen,
+  AlertTriangle, BookCheck, Check, CheckCircle2, ChevronDown, FastForward, Gauge, HelpCircle, Hourglass, Info, Lock,
+  LockOpen,
   PenLine, Search, Undo2, User, Users,
 } from "lucide-react";
 import { api } from "../api";
@@ -354,6 +355,13 @@ export function PacingPanel({ exerciseId, quizSlot, stripSlot, live = [], handle
                 <option key={s.n} value={s.n}>{s.label} · {s.title}</option>
               ))}
             </Select>
+          )}
+          {handlers?.onSendAnswer && (
+            // The exact answer of a step, to this class or to chosen students (components/SendAnswerModal.tsx).
+            <Button size="sm" icon={<BookCheck />} title={t("saClassBtnTitle")}
+                    onClick={() => handlers.onSendAnswer?.({ courseId: course.course_id })}>
+              {t("saClassBtn")}
+            </Button>
           )}
         </div>
       </div>

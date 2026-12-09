@@ -11,7 +11,7 @@ import statistics
 from collections import Counter
 from typing import Any, Optional
 
-from backend import db, environment, steps
+from backend import db, environment, sent_answers, steps
 
 
 def _local_date_sql(col: str) -> str:
@@ -102,6 +102,8 @@ def session_report(exercise_id: Optional[str] = None, course_id: Optional[str] =
         if t["allowed"]:
             programs.update(json.loads(t["commands"] or "[]"))
     per_student = []
+    # The exact answers the lecturer sent (backend/sent_answers.py): a flag for grading.
+    sent = sent_answers.sent_for(ids)
     for s in sessions:
         sid = s["id"]
         mine = [m for m in messages if m["session_id"] == sid]
@@ -116,6 +118,7 @@ def session_report(exercise_id: Optional[str] = None, course_id: Optional[str] =
             "steps_approved": len({ch["step"] for ch in checks if ch["session_id"] == sid and ch["status"] == "approved"}),
             "terminal_lines": sum(1 for t in terminal if t["session_id"] == sid),
             "blocked": sum(1 for t in terminal if t["session_id"] == sid and not t["allowed"]),
+            "answers_sent": [{"step": a["label"], "kind": a["kind"], "at": a["at"]} for a in sent.get(sid, [])],
         })
 
     report: dict[str, Any] = {

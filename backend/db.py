@@ -130,6 +130,22 @@ CREATE TABLE IF NOT EXISTS exercise_faq (
     updated_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- What the lecturer sent a student as the exact answer (backend/sent_answers.py):
+-- a question's model answer, a step's correct result or solution, or their own text.
+-- A flag for grading: it changes no grade.
+CREATE TABLE IF NOT EXISTS sent_answers (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id   TEXT NOT NULL,
+    exercise     TEXT NOT NULL,
+    step         INTEGER,                           -- NULL: not about one step
+    kind         TEXT NOT NULL,                     -- 'question' | 'result' | 'solution' | 'text'
+    question     TEXT,                              -- kind 'question': the question it answers
+    text         TEXT NOT NULL,                     -- what the student got, first line included
+    sent_by      INTEGER,
+    created_at   TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_sent_answers_session ON sent_answers(session_id);
+
 -- Step-by-step labs: a pair writes "Done with step N", the answer waits here
 -- until the teacher approves (next step is released) or sends it back.
 CREATE TABLE IF NOT EXISTS step_checks (

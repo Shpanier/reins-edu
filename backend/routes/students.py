@@ -3,7 +3,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from backend import db, deps, exercises
+from backend import db, deps, exercises, sent_answers
 from backend.grading import service as grade_service
 from backend.routes.proctor import ALERT_KINDS, FOCUS_STATE_KINDS, IDE_ALERT_KINDS, TERMINAL_ALERT_KINDS
 
@@ -166,6 +166,10 @@ def list_students(teacher: dict = Depends(deps.require_teacher)):
             d["last_alert_kind"] = d["last_alert_detail"] = d["last_alert_at"] = None
         d["variant_params"] = _variant_params(d["exercise"], d["variant"])
         students.append(d)
+    # What the lecturer sent each student as the exact answer (backend/sent_answers.py): flagged on the card.
+    sent = sent_answers.sent_for([d["session_id"] for d in students])
+    for d in students:
+        d["sent_answers"] = sent.get(d["session_id"], [])
     return students
 
 
