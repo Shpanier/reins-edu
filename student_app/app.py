@@ -1026,6 +1026,7 @@ async def _ask(text: str):
 
     out = cl.Message(content="")
     await out.send()
+    review = answer = False
     # 10 min — large enough to cover teacher-review mode (server holds the
     # response until the teacher picks a variant).
     try:
@@ -1049,7 +1050,9 @@ async def _ask(text: str):
                     out.content = _ask_error_message(resp.status_code)
                     await out.update()
                     return
-                if resp.headers.get("X-Reins-Review"):
+                review = bool(resp.headers.get("X-Reins-Review"))
+                answer = bool(resp.headers.get("X-Reins-Answer"))
+                if review:
                     # The answer waits for the teacher, maybe for minutes. Meanwhile the
                     # chat isn't busy: the student can answer a question, finish a step,
                     # or ask something else.
@@ -1062,8 +1065,32 @@ async def _ask(text: str):
         out.content = _t("cut")
         await out.update()
         return
+    if review or answer:
+        out.content = _answer_card(out.content, review)
     await out.update()
     await _record({"author": "tutor", "kind": "text", "content": out.content})
+
+
+# What the server sends first while the lecturer reviews a question
+# (backend/routes/ask.py, _gen_review), and the replies that are not an answer yet:
+# not answered in time, the question deleted, no lecturer.
+_REVIEW_WAIT = "🧑‍🏫 _"
+_NOT_AN_ANSWER = ("⏳", "🗑️", "_⚠️", "⚠️")
+
+
+def _answer_card(text: str, review: bool) -> str:
+    """An answer to the student's own question, with its first line: chat_texts'
+    answer_label ("💬 Answer"), or answer_label_review when the lecturer reviewed
+    it ("💬 Answer from your teacher"). public/reins-chat.js
+    shows a message that starts so as an answer card. In review mode the line
+    that the lecturer is looking at the question goes once the answer is here;
+    a reply that isn't an answer stays as it came."""
+    body = text.strip()
+    if review and body.startswith(_REVIEW_WAIT):
+        body = body.split("\n\n", 1)[1].strip() if "\n\n" in body else ""
+    if not body or body.startswith(_NOT_AN_ANSWER):
+        return text
+    return f"{_t('answer_label_review' if review else 'answer_label')}\n\n{body}"
 
 
 def _ask_error_message(status: int) -> str:

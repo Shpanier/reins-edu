@@ -447,12 +447,28 @@
     else toggle.insertAdjacentElement("beforebegin", box);
   };
 
+  // An answer to the student's own question starts with the line "💬 תשובה…" or
+  // "💬 Answer…" (student_app/app.py, _answer_card; a late answer and an answer to
+  // the class: backend/routes/review.py). Its message becomes an answer card
+  // (reins-chat.css), with the thick edge on the side its language starts. Never
+  // the student's own message, whatever it starts with.
+  const ANSWER = /^💬\s*(תשובה|Answer)/;
+  const markAnswer = (box) => {
+    const first = box.querySelector('[role="article"]');
+    const text = first ? (first.textContent || "").trim() : "";
+    const yes = ANSWER.test(text) && !box.closest("div.bg-accent.rounded-3xl");
+    box.classList.toggle("reins-answer", yes);
+    box.classList.toggle("reins-answer--ltr", yes && !HE.test(text));
+    if (yes) first.classList.add("reins-answer__label");
+  };
+
   const scan = () => {
     addAcronym();
     addSignin();
     addLangSwitch();
     addCollege();
     document.querySelectorAll(IN_MESSAGES).forEach(mark);
+    document.querySelectorAll(".message-content").forEach(markAnswer);
     document.querySelectorAll(LABELS).forEach(markLabel);
     document.querySelectorAll("input, textarea").forEach(markField);
   };

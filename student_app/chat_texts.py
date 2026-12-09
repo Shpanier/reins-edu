@@ -94,6 +94,11 @@ TEXTS: dict[str, tuple[str, str]] = {
     # --- the briefing ---
     "yes": ("כן", "yes"),
     "no": ("לא", "no"),
+    # The first line of an answer to the student's own question: the chat shows the
+    # message as an answer card (public/reins-chat.js reads this line). "_review": the
+    # lecturer reviewed the answer before it was sent.
+    "answer_label": ("💬 **תשובה**", "💬 **Answer**"),
+    "answer_label_review": ("💬 **תשובה מהמרצה**", "💬 **Answer from your teacher**"),
     "variant_head": ("**הגרסה שלכם לתרגיל ({variant}):**", "**Your version of the exercise ({variant}):**"),
     "tests_head": ("**קלטי הבדיקה שהתוכנית צריכה לעבור:**", "**The test inputs your program has to pass:**"),
     "test_line": ("- קלט `{input}` ← פלט `{output}`", "- input `{input}` → output `{output}`"),

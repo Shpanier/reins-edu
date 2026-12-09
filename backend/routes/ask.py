@@ -39,6 +39,11 @@ class AskRequest(BaseModel):
 
 # Sent with replies that can be asked again; the value is the button's model name.
 REASK_HEADER = names.HEADER_PREFIX + "Reask"
+# Sent with a reply that answers the student's question (the model's or the question bank's):
+# the student chat shows it as an answer card (student_app/app.py, _answer_card). Not sent
+# with the chat's own notes ("click Done", "that was the step's output"). A review reply
+# carries REVIEW_HEADER instead: it is an answer once the teacher sends one.
+ANSWER_HEADER = names.HEADER_PREFIX + "Answer"
 # Sent with a reply that waits for the teacher's review (up to REVIEW_TIMEOUT_SECONDS):
 # the student chat stays usable meanwhile instead of showing itself busy.
 REVIEW_HEADER = names.HEADER_PREFIX + "Review"
@@ -128,7 +133,8 @@ async def ask(req: AskRequest, request: Request, user: dict = Depends(deps.curre
             answer = match["answers"].get("normal") or next(iter(match["answers"].values()))
             text = answer[textutil.detect_lang(req.message)]
             _save_reply(req.session_id, s["mode"], text, model="bank")
-            return StreamingResponse(_stream(text), media_type="text/plain")
+            return StreamingResponse(_stream(text), media_type="text/plain",
+                                     headers=names.response_headers("Answer", "1"))
 
     async def gen():
         collected = []
@@ -148,9 +154,9 @@ async def ask(req: AskRequest, request: Request, user: dict = Depends(deps.curre
             # as if it forgot the conversation.
             _save_reply(req.session_id, s["mode"], "".join(collected), model=student_llm.MODEL)
 
-    headers = {}
+    headers = names.response_headers("Answer", "1")
     if student_llm.strong_available():
-        headers = names.response_headers("Reask", student_llm.model_label(student_llm.STRONG_MODEL))
+        headers.update(names.response_headers("Reask", student_llm.model_label(student_llm.STRONG_MODEL)))
     return StreamingResponse(gen(), media_type="text/plain", headers=headers)
 
 

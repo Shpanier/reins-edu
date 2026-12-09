@@ -173,16 +173,17 @@ def deliver_late(review_id: int) -> None:
             "VALUES (?, 'assistant', ?, ?, ?, ?)",
             (r["session_id"], text, r["mode"], chosen, model_of(review_id)),
         )
-    head = (f"🧑‍🏫 **המרצה ענה על השאלה:** «{_quote(r['question'])}»" if hebrew_for(r["question"], r["exercise"])
-            else f"🧑‍🏫 **Your teacher answered your question:** “{_quote(r['question'])}”")
+    # "💬 תשובה…" first: the student chat shows it as an answer card (public/reins-chat.js).
+    head = (f"💬 **תשובה מהמרצה** לשאלה «{_quote(r['question'])}»" if hebrew_for(r["question"], r["exercise"])
+            else f"💬 **Answer from your teacher** to your question “{_quote(r['question'])}”")
     transcript.record(r["session_id"], "tutor", f"{head}\n\n{text}", kind="text", origin="server")
 
 
 def class_note(question: str, text: str, exercise_id: Optional[str] = None) -> str:
     """What the other students read when the teacher sends an answer to the class."""
     if hebrew_for(question, exercise_id):
-        return f"🧑‍🏫 **המרצה ענה על שאלה ששאלו בכיתה:** «{_quote(question)}»\n\n{text}"
-    return f"🧑‍🏫 **Your teacher answered a question asked in class:** “{_quote(question)}”\n\n{text}"
+        return f"💬 **תשובה מהמרצה** לשאלה ששאלו בכיתה: «{_quote(question)}»\n\n{text}"
+    return f"💬 **Answer from your teacher** to a question asked in class: “{_quote(question)}”\n\n{text}"
 
 
 def deleted_message(question: str, note: Optional[str], exercise_id: Optional[str] = None) -> str:

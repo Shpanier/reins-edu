@@ -76,6 +76,21 @@ div.bg-accent.rounded-3xl:has(.message-content) {
 div.bg-accent.rounded-3xl:has(.message-content) .prose { color: inherit; }
 div.bg-accent.rounded-3xl:has(.message-content) .prose :not(pre) > code { background: rgba(255, 255, 255, 0.18); color: inherit; }
 
+/* An answer to the student's own question (reins-chat.js, markAnswer: its first
+   line is "💬 תשובה…" or "💬 Answer…"): an amber card, so answers stand apart from
+   the steps and from the student's own (primary-colour) messages while scrolling.
+   The thick edge is on the side the text starts: right for Hebrew, left for English. */
+.message-content.reins-answer {
+  background: #fff5dd; border-right: 6px solid #d99a00; border-radius: 10px;
+  padding: 10px 16px 12px; box-shadow: 0 1px 2px rgba(0, 0, 0, .06);
+}
+.message-content.reins-answer.reins-answer--ltr { border-right: 0; border-left: 6px solid #d99a00; }
+.message-content.reins-answer .reins-answer__label { color: #8a5a00; font-size: 14px; font-weight: 700; }
+.message-content.reins-answer .reins-answer__label + [role="article"] { margin-top: 6px; }
+.message-content.reins-answer :not(pre) > code { background: rgba(0, 0, 0, .06); }
+.dark .message-content.reins-answer { background: rgba(217, 154, 0, .14); }
+.dark .message-content.reins-answer .reins-answer__label { color: #f2c75c; }
+
 /* What REINS stands for, under the sign-in heading (added by reins-chat.js). */
 .reins-acronym { margin: 0; font-size: 15px; line-height: 1.4; color: hsl(var(--muted-foreground)); }
 .reins-acronym b { font-weight: 800; color: hsl(var(--primary)); }

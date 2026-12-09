@@ -471,7 +471,7 @@ def test_an_answer_sent_to_the_whole_class(client, drafts, monkeypatch):
     for mh, msid in mates:
         notes = _notes(client, mh, msid)
         assert len(notes) == 1 and notes[0]["author"] == "tutor" and notes[0]["kind"] == "note"
-        assert "answered a question asked in class" in notes[0]["content"]
+        assert "to a question asked in class" in notes[0]["content"]
         assert "process and a thread" in notes[0]["content"] and "shares its process's memory" in notes[0]["content"]
         assert (_reply(msid)["answer_level"], _reply(msid)["model"]) == ("class", None)
     assert _notes(client, gone_h, gone_sid) == []          # not active now
@@ -531,7 +531,7 @@ def test_an_answered_question_is_sent_to_the_class_later(client, drafts, monkeyp
     assert r.status_code == 200, r.text
     assert r.json()["sent_to_class"] == others
     notes = _notes(client, mate_h, mate_sid)
-    assert len(notes) == 1 and "answered a question asked in class" in notes[0]["content"]
+    assert len(notes) == 1 and "to a question asked in class" in notes[0]["content"]
     assert "loop never end" in notes[0]["content"] and "The loop's counter never changes." in notes[0]["content"]
     assert "Dana" not in notes[0]["content"]
     assert _notes(client, h, sid) == []              # the asker has it already
@@ -695,7 +695,7 @@ def test_a_late_answer_reaches_a_student_who_stopped_waiting(client, drafts, mon
     r = client.post(f"/api/reviews/{item['id']}/select", json={"chosen": "normal", "lang": "he"}, headers=th)
     assert r.status_code == 200 and r.json()["delivered"] == "later"
     notes = _notes(client, h, sid)
-    assert len(notes) == 1 and "המרצה ענה על השאלה" in notes[0]["content"] and "normal he" in notes[0]["content"]
+    assert len(notes) == 1 and "תשובה מהמרצה** לשאלה" in notes[0]["content"] and "normal he" in notes[0]["content"]
     assert _reply(sid)["body"] == "normal he"
 
 
@@ -816,7 +816,7 @@ def test_a_note_follows_the_exercise_language_when_the_question_has_none():
         assert "המרצה מחק" in review_mod.deleted_message("hello from codespace in /x", None, "he-brief-test")
         assert "deleted" in review_mod.deleted_message("aaaa", None, "ex3-mcalc")
         assert "המרצה מחק" in review_mod.deleted_message("מה זה?", None, "ex3-mcalc")
-        assert "המרצה ענה על שאלה" in review_mod.class_note("What is argv?", "x", "he-brief-test")
+        assert "לשאלה ששאלו בכיתה" in review_mod.class_note("What is argv?", "x", "he-brief-test")
         assert "asked in class" in review_mod.class_note("What is argv?", "x", "ex3-mcalc")
     finally:
         exercises._LOADED.pop("he-brief-test")
