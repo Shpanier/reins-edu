@@ -111,7 +111,8 @@ async def recommend(
     """Run the wise-use judgment for one session. Blocking CrewAI call is pushed
     to a thread so the FastAPI event loop stays free (same pattern as grader).
     `lang` sets the language of the rationale + signals (en | he)."""
-    transcript = session_transcript(session_id)
+    # The lecturer's recommended grade: the whole record, exam outcomes included.
+    transcript = session_transcript(session_id, lecturer=True)
     crew = _build_crew(
         _context(exercise_id, variant_id, variant_params, feature_summary,
                  source_code, transcript),

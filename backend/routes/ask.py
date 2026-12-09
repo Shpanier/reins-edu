@@ -10,7 +10,9 @@ from pydantic import BaseModel
 from backend import (
     answer_cache, bank, db, deps, environment, exercises, names, pacing, prompting, settings, steps, student_llm, textutil, transcript,
 )
+from backend.agents import memory
 from backend.routes import review as review_mod
+from backend.sanitize import sanitize
 
 REVIEW_TIMEOUT_SECONDS = 600  # how long the student request waits for the teacher
 
@@ -77,7 +79,14 @@ async def ask(req: AskRequest, request: Request, user: dict = Depends(deps.curre
     sys_prompt = prompting.system_prompt_for(s, plain)
     if req.reask:
         return _reask(req, s, ex, sys_prompt)
-    msgs = _history(req.session_id)
+    # A lab with steps: the earlier steps as a digest (in the system prompt) and the
+    # conversation from just before the current step on (backend/agents/memory.py).
+    ctx = memory.step_context(req.session_id)
+    if ctx is not None:
+        sys_prompt += "\n\n" + sanitize(ctx["digest"])
+        msgs = [{"role": m["role"], "content": sanitize(m["content"])} for m in ctx["messages"]]
+    else:
+        msgs = _history(req.session_id)
     msgs.append({"role": "user", "content": req.message})
 
     with db.conn() as c:
