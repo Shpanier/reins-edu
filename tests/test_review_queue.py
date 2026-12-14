@@ -702,12 +702,13 @@ def test_a_late_answer_reaches_a_student_who_stopped_waiting(client, drafts, mon
 def test_a_client_without_a_transcript_still_times_out(client, drafts, monkeypatch):
     monkeypatch.setattr(ask_mod, "REVIEW_TIMEOUT_SECONDS", 0.3)
     h, sid = _student(client)
-    th = _teacher(client)
     t, box = _ask_bg(client, h, sid, "What is argv?", transcript_client=False)
-    item = _wait_pending(client, th, sid)
-    t.join(10)
+    t.join(30)
     assert "No teacher response in time" in box["r"].text
-    assert _status(item["id"]) == "expired"
+    # Read after the timeout: a slow machine can miss the moment the question was pending.
+    with db.conn() as c:
+        rows = c.execute("SELECT status FROM pending_reviews WHERE session_id = ?", (sid,)).fetchall()
+    assert [r["status"] for r in rows] == ["expired"]
 
 
 def test_deleting_old_questions_and_telling_the_student_later(client, drafts):
