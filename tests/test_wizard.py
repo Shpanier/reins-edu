@@ -18,7 +18,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-from backend import db, exercises, packages, settings, student_llm, wizard
+from backend import db, exercises, packages, pacing, settings, student_llm, wizard
 from backend.main import app
 from test_doc_text import make_docx, make_pdf, make_pptx  # noqa: E402 (tests/ is on the path)
 
@@ -237,6 +237,30 @@ def test_homework_opens_every_step_and_no_solution_when_not_asked(client, th, mo
     assert done["state"] == "done", done["error"]
     ex = exercises.get("homework-lab")
     assert ex["open_steps"] == 2 and not any("solution" in s or "quiz" in s for s in ex["steps"])
+
+
+def test_a_lab_on_another_subject_has_steps_with_nothing_to_run(client, th, monkeypatch):
+    """Not every lab is about programming: a step with nothing to run has no output to paste."""
+    built = lab(["קוראים את המקרה"])
+    built.update(exercise_id="contract-case", language="", files=[])
+    built["steps"][0].update(
+        text="קראו את החוזה, וסמנו את הסעיף שהופר.\n\nכשסיימתם, לחצו \"סיימתי\".",
+        expected="סעיף 4", expected_output="", expect_output=[],
+        solution={"source": "model", "path": [{"do": "מוצאים את סעיף 4", "code": "", "why": "הוא קובע את המועד.",
+                                               "output": ""}], "mistakes": [], "say_in_class": ""})
+    fake = FakeModel(outline=OUTLINE, build=built)
+    monkeypatch.setattr(wizard, "call_model", fake)
+    job = _wait(client, th, _upload(client, th, idea="ניתוח חוזה").json()["id"])
+    system = fake.calls[0]["system"]
+    assert "A lab can be on any subject" in system and "programming labs" not in system
+    assert "never invent a command" in system
+    client.post("/api/wizard/build", headers=th, json={"job_id": job["id"], "steps": [{"title": "קוראים את המקרה"}]})
+    done = _wait(client, th, job["id"])
+    assert done["state"] == "done", done["error"]
+    assert not done["result"]["repaired"] and [c["task"] for c in fake.calls] == ["outline", "build"]
+    ex = exercises.get("contract-case")
+    assert "language" not in ex or not ex["language"]
+    assert pacing.output_rules(ex["steps"][0]) == []      # the chat asks only to click Done
 
 
 def test_cancel_stops_the_job_and_deletes_the_uploads(client, th, monkeypatch):

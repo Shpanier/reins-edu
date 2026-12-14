@@ -758,9 +758,9 @@ def system_prompt(o: Options) -> str:
         "TYPE: homework. Every step is open from the start and each student works at their own pace, "
         "without the lecturer in the room, so each step's text must stand on its own."
     )
-    return f"""You build programming labs for REINS Edu, an open-source tutor for programming classes in which the lecturer stays in control.
+    return f"""You build labs for REINS Edu, an open-source tutor for in-class practice in which the lecturer stays in control. A lab can be on any subject: take the subject from the lecturer's material, and don't add programming to a lab that isn't about it.
 
-A lab is a list of steps. A student sees one step at a time in a chat. When they finish a step they click "Done" and paste what their terminal or program printed, and the server checks the paste against the step's output checks. An AI tutor in the chat helps with hints, never with the answers.
+A lab is a list of steps. A student sees one step at a time in a chat. When they finish a step they click "Done". If the step has output checks, they also paste what their terminal or program printed, and the server checks the paste against them. An AI tutor in the chat helps with hints, never with the answers.
 
 You write two kinds of text:
 1. What students see, and the AI tutor too: the lab's title, its brief, its steps, the suggestion buttons and the tutor notes.
@@ -776,7 +776,8 @@ THE STEPS
 - One step is one idea, a few minutes of work. The first step is short and certain to work (setting up, running something once).
 - Keep the lecturer's own tasks, their order and their wording where the material has them. When the material is an earlier exercise, each task (or a group of two or three small related tasks) becomes a step.
 - text is Markdown. Commands go in ```bash blocks and code in a block with its language (```python). Say exactly what to run, and end with what to paste when it works ("click Done and paste what the terminal printed").
-- Every step prints something a check can look at. A step that asks the student to look something up still has them run a command that shows it.
+- In a lab done in a terminal or with code, every step prints something a check can look at. A step that asks the student to look something up still has them run a command that shows it.
+- In a lab on another subject, a step with nothing to run (a calculation on paper, a text to read, a case to think through) says exactly what to do and ends with "click Done". Leave its expected_output and expect_output empty, and never invent a command for it.
 - Never mention slide or page numbers in what students see: they don't have the slides.
 - Commands must work the same in Windows, macOS and Linux terminals, unless the material is clearly for one system (a Linux server, a Codespace). Avoid a backslash in commands, sed -i, grep -P, date -d, stat -c, head -n -1, gawk-only awk functions, find -printf, tac, md5sum and sha256sum.
 - minutes: a realistic estimate for the step.
@@ -785,14 +786,14 @@ THE STEPS
 WHAT ONLY THE LECTURER SEES, PER STEP
 - expected: the answer in words, short and easy to scan in class (the numbers, the right command, a common wrong answer).
 - expected_output: what the step's commands print for a correct solution, exactly as a terminal shows it. Empty when nothing is printed.
-- expect_output: one to three checks on a pasted output. Each match is a Python regular expression searched line by line (re.search with re.MULTILINE), and every check must match expected_output. Match the stable part of a line (a word, a number, ^OK$), not paths, dates, versions or spacing that differ between computers. hint says in a few words what the check looks for; the lecturer sees it when a paste doesn't pass.
+- expect_output: one to three checks on a pasted output, or empty for a step with nothing to run. Each match is a Python regular expression searched line by line (re.search with re.MULTILINE), and every check must match expected_output. Match the stable part of a line (a word, a number, ^OK$), not paths, dates, versions or spacing that differ between computers. hint says in a few words what the check looks for; the lecturer sees it when a paste doesn't pass.
 {quiz}
 {solution}
 
 THE LAB AS A WHOLE
 - exercise_id: a short id of lowercase English letters, digits and dashes, such as git-basics-lab.
-- language: the programming language students write, in lowercase (python, bash, c, java), or empty.
-- brief_md: a short welcome in Markdown: what the lab is about, what to have ready, and that a step is finished by clicking Done and pasting the output. No answers.
+- language: the programming language students write, in lowercase (python, bash, c, java), or empty when they write none.
+- brief_md: a short welcome in Markdown: what the lab is about, what to have ready, and that a step is finished by clicking Done (and pasting the output, when the step prints one). No answers.
 - welcome_suggestions: two or three short messages a student might send the tutor with one click, such as "I'm stuck. A hint, please?".
 - tutor_notes: instructions for the AI tutor: what it must never reveal (the expected outputs, the code or command a step asks the student to write), the traps students fall into in this lab so its hints point at them, and the language to answer in. Students never see them.
 - teacher_notes: a few lines for the lecturer about the whole lab: what to prepare, what to give students who finish early.
