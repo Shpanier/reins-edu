@@ -590,6 +590,8 @@ async def _chat_email_login(addr: str):
 # What _pick returns when the teacher's change# What _pick returns when the teacher's change (a reset, a withdrawn question)
 # or a reconnect made the question void (_interrupt_pick).
 _INTERRUPTED = "__interrupted__"
+# The last button where the chat asks what a message was: it was sent by mistake.
+_CANCEL = "cancel"
 
 
 async def _pick(question: str, options: list[tuple[str, str]], about: str = ""):
@@ -966,7 +968,7 @@ async def on_message(msg: cl.Message):
             await _finish(st["step"]["n"])
             return
     reply = await _probe_answer(msg.content or "")
-    if reply == "answered":
+    if reply in ("answered", "cancelled"):
         return
     if reply == "question":
         # Asked while a question of ours is open: answer it, then remind them.
@@ -984,7 +986,8 @@ async def _pasted_output(text: str) -> bool:
     server decides (POST /api/steps/detect, exercise.yaml output_in_chat): it is
     the step's output, a question, or "maybe", and then the student is asked
     first, before anything goes to the teacher. Finishes the step and returns
-    True when it is the answer; False = treat it as a question."""
+    True when it is the answer; True as well when the student cancels the message
+    (it goes nowhere); False = treat it as a question."""
     try:
         async with httpx.AsyncClient(timeout=10) as client:
             r = await client.post(f"{BACKEND}/api/steps/detect", headers=_auth(),
@@ -999,12 +1002,16 @@ async def _pasted_output(text: str) -> bool:
     if d["kind"] == "maybe":
         question = _t("maybe_step_q", label=label)
         answer_label = _t("opt_output" if needs_output else "opt_done", label=label)
-        chosen = await _pick(question, [("answer", answer_label), ("question", _t("opt_question"))], about="step")
+        options = [("answer", answer_label), ("question", _t("opt_question")), (_CANCEL, _t("opt_cancel"))]
+        chosen = await _pick(question, options, about="step")
         if chosen == _INTERRUPTED:
             return True  # the teacher moved the student meanwhile; their note says where
         await _record({"author": "tutor", "kind": "text", "step": n, "content": question},
                       *([{"author": "student", "kind": "text", "step": n,
-                          "content": answer_label if chosen == "answer" else _t("opt_question")}] if chosen else []))
+                          "content": dict(options)[chosen]}] if chosen else []))
+        if chosen == _CANCEL:
+            await _say(_t("cancelled"), step=n)
+            return True
         if chosen != "answer":
             return False
     async with cl.user_session.get("lock"):
@@ -1396,8 +1403,9 @@ def _probe_text(probe: dict) -> str:
 
 async def _probe_answer(text: str):
     """A message while a question of ours is open: "answered" (sent as its
-    answer), "question" (the student's own question), or None (no question is
-    open, or it is the open step's output). POST /api/probes/classify decides;
+    answer), "question" (the student's own question), "cancelled" (sent by
+    mistake: it goes nowhere, and our question stays open), or None (no question
+    is open, or it is the open step's output). POST /api/probes/classify decides;
     on "maybe" the student picks."""
     if not cl.user_session.get("probe_shown"):
         return None
@@ -1413,12 +1421,15 @@ async def _probe_answer(text: str):
         return None
     if d["kind"] == "maybe":
         question = _t("maybe_answer_q")
-        options = [("answer", _t("opt_my_answer")), ("question", _t("opt_my_question"))]
+        options = [("answer", _t("opt_my_answer")), ("question", _t("opt_my_question")), (_CANCEL, _t("opt_cancel"))]
         chosen = await _pick(question, options, about="probe")
         if chosen == _INTERRUPTED:
             return "answered"  # the question was withdrawn (or the student moved); nothing more to do
         await _record({"author": "tutor", "kind": "text", "content": question},
                       *([{"author": "student", "kind": "text", "content": dict(options)[chosen]}] if chosen else []))
+        if chosen == _CANCEL:
+            await _say(_t("cancelled_answer"))
+            return "cancelled"
         if chosen != "answer":
             return "question"
     async with cl.user_session.get("lock"):

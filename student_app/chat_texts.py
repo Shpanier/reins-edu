@@ -204,6 +204,10 @@ TEXTS: dict[str, tuple[str, str]] = {
     "opt_output": ("📋 זה הפלט של שלב {label}", "📋 It's the output of step {label}"),
     "opt_done": ("✅ סיימתי את שלב {label}", "✅ I finished step {label}"),
     "opt_question": ("❓ זו שאלה", "❓ It's a question"),
+    "opt_cancel": ("✖️ ביטול", "✖️ Cancel"),
+    "cancelled": ("ההודעה בוטלה: היא לא נשלחה כשאלה, וגם לא כתשובה לשלב. אפשר לכתוב הודעה חדשה.",
+                  "Your message was cancelled: it wasn't sent as a question, or as your answer for the step. "
+                  "You can write a new one."),
     "detected_output": ("📋 זיהיתי שזה הפלט של שלב {label}.", "📋 That looks like the output of step {label}."),
 
     # --- questions the chat asks the student ---
@@ -215,6 +219,10 @@ TEXTS: dict[str, tuple[str, str]] = {
                        "🤔 Is that your answer to the question, or a question of your own?"),
     "opt_my_answer": ("✍️ זו התשובה שלי", "✍️ It's my answer"),
     "opt_my_question": ("❓ זו שאלה שלי", "❓ It's my question"),
+    "cancelled_answer": ("ההודעה בוטלה: היא לא נשלחה כשאלה, וגם לא נשמרה כתשובה. השאלה שלמעלה עדיין מחכה "
+                         "לתשובה שלכם.",
+                         "Your message was cancelled: it wasn't sent as a question, or saved as your answer. "
+                         "The question above is still waiting for your answer."),
     "remind": ("✍️ כשתהיו מוכנים, כתבו כאן את התשובה לשאלה:\n\n> {body}",
                "✍️ When you're ready, write your answer to the question here:\n\n> {body}"),
     "answer_not_sent": ("⚠️ התשובה לא נשלחה. נסו שוב.", "⚠️ Your answer wasn't sent. Try again."),
