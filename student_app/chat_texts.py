@@ -208,6 +208,9 @@ TEXTS: dict[str, tuple[str, str]] = {
     "cancelled": ("ההודעה בוטלה: היא לא נשלחה כשאלה, וגם לא כתשובה לשלב. אפשר לכתוב הודעה חדשה.",
                   "Your message was cancelled: it wasn't sent as a question, or as your answer for the step. "
                   "You can write a new one."),
+    "cancelled_done": ("ביטלנו: שום דבר לא נשלח, ושלב {label} עדיין פתוח. כשתסיימו אותו, לחצו שוב **סיימתי**.",
+                       "Cancelled: nothing was sent, and step {label} is still open. When you finish it, "
+                       "click **Done** again."),
     "detected_output": ("📋 זיהיתי שזה הפלט של שלב {label}.", "📋 That looks like the output of step {label}."),
 
     # --- questions the chat asks the student ---

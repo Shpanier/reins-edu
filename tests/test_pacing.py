@@ -599,7 +599,10 @@ def test_history_settings_are_validated():
 def _detect(tc, h, sid, text):
     r = tc.post("/api/steps/detect", headers=h, json={"session_id": sid, "text": text})
     assert r.status_code == 200, r.text
-    return r.json()
+    d = r.json()
+    # The wording alone (test_opens_like_question); what is left is about the step's checks.
+    assert d.pop("reads_like_question") is text.startswith(("why", "what"))
+    return d
 
 
 def test_output_pasted_as_a_message_is_recognized(client):
@@ -1272,6 +1275,20 @@ def test_the_teachers_text_goes_with_either_decision(client, teacher, monkeypatc
 def test_looks_like_question(text, asks):
     from backend import textutil
     assert textutil.looks_like_question(text) is asks
+
+
+@pytest.mark.parametrize("text, asks", [
+    ("what is this ?", True),
+    ("למה זה נכשל?", True),
+    ("why do I get this?\n$ docker ps\nCONTAINER ID   IMAGE\nerror: no such host\n", True),  # a question, then a paste
+    ("I ran it\nand nothing happened\nis that fine?", True),
+    ("$ docker ps\nCONTAINER ID   IMAGE\nalpine\nDo you want to continue?\nyes", False),  # output with a question in it
+    ("NAME    READY\nweb-1   1/1", False),
+    ("", False),
+])
+def test_opens_like_question(text, asks):
+    from backend import textutil
+    assert textutil.opens_like_question(text) is asks
 
 
 # --- regressions: moving students, skipped steps, and what counts ---------------------------

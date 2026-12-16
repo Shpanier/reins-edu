@@ -414,7 +414,10 @@ is a class-paced lab.
   /api/steps/detect`): an output that passes every check finishes the step, and
   any other message makes the chat ask "a question, or your answer for step
   X?" before anything reaches the lecturer. "The answer" is checked like a
-  paste after *Done*; "a question" goes to the tutor (or the review queue).
+  paste after *Done*; "a question" goes to the tutor (or the review queue);
+  *Cancel* drops a message sent by mistake. The request to paste the output
+  after *Done* has a *Cancel* button too, and a message that reads like a
+  question there gets the same three choices instead of being sent as the output.
 - **Questions after steps** (`quiz` in teacher.yaml) reach students only after
   the lecturer approves them in the dashboard (the wording can be edited there).
   An approved question is asked when a student finishes its step, the next step

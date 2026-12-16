@@ -7,7 +7,7 @@ from typing import Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from backend import deps, exercises, pacing
+from backend import deps, exercises, pacing, textutil
 
 router = APIRouter()
 
@@ -50,9 +50,12 @@ class DetectRequest(BaseModel):
 @router.post("/steps/detect")
 def detect_output(req: DetectRequest, user: dict = Depends(deps.current_user)):
     """Is a chat message the current step's answer, a question, or should the
-    chat ask the student? (exercise.yaml output_in_chat)"""
+    chat ask the student? (exercise.yaml output_in_chat). `reads_like_question`
+    is about the wording alone, never about the step's checks: the chat asks by
+    it when a message comes where it expects the pasted output."""
     s = deps.require_owns_session(req.session_id, user)
-    return pacing.detect_output(s, _paced(s["exercise"]), req.text)
+    return {**pacing.detect_output(s, _paced(s["exercise"]), req.text),
+            "reads_like_question": textutil.opens_like_question(req.text)}
 
 
 # --- the teacher ---------------------------------------------------------------------------

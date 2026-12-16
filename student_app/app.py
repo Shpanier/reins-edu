@@ -952,10 +952,25 @@ async def on_message(msg: cl.Message):
             return
     awaiting = cl.user_session.get("awaiting_output") if cl.user_session.get("paced") else None
     if awaiting is not None:
-        # Asked for after "Done": this message is the step's output.
+        # Asked for after "Done": this message is the step's output, unless it
+        # reads like a question; then the student says which it is.
+        text = msg.content or ""
         cl.user_session.set("awaiting_output", None)
-        await _record({"author": "student", "kind": "output", "step": awaiting, "content": msg.content or ""})
-        await _send_output(awaiting, msg.content or "")
+        await _drop_paste_cancel()
+        if (await _detect(text) or {}).get("reads_like_question"):
+            await _record({"author": "student", "kind": "text", "content": text})
+            chosen = await _question_or_output(awaiting, _label(awaiting))
+            if chosen == _INTERRUPTED:
+                return  # the teacher moved the student meanwhile; their note says where
+            if chosen == _CANCEL:
+                await _say(_t("cancelled_done", label=_label(awaiting)), step=awaiting)
+                return
+            if chosen != "answer":
+                await _ask(text)
+                return
+        else:
+            await _record({"author": "student", "kind": "output", "step": awaiting, "content": text})
+        await _send_output(awaiting, text)
         return
     await _record({"author": "student", "kind": "text", "content": msg.content or ""})
     if cl.user_session.get("reset_by_lecturer"):
@@ -980,6 +995,34 @@ async def on_message(msg: cl.Message):
     await _ask(msg.content)
 
 
+async def _detect(text: str):
+    """What the server makes of a message while a step is open (POST
+    /api/steps/detect), or None when it can't be asked."""
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            r = await client.post(f"{BACKEND}/api/steps/detect", headers=_auth(),
+                                  json={"session_id": cl.user_session.get("session_id"), "text": text})
+        return r.json() if r.status_code == 200 else None
+    except httpx.HTTPError as e:
+        log.warning("detect output failed: %s", e)
+        return None
+
+
+async def _question_or_output(n: int, label: str, needs_output: bool = True):
+    """Ask the student what their message was, and record what they chose:
+    "answer" (step n's output), "question", _CANCEL (sent by mistake),
+    _INTERRUPTED, or None when they chose nothing in time."""
+    question = _t("maybe_step_q", label=label)
+    options = [("answer", _t("opt_output" if needs_output else "opt_done", label=label)),
+               ("question", _t("opt_question")), (_CANCEL, _t("opt_cancel"))]
+    chosen = await _pick(question, options, about="step")
+    if chosen != _INTERRUPTED:
+        await _record({"author": "tutor", "kind": "text", "step": n, "content": question},
+                      *([{"author": "student", "kind": "text", "step": n,
+                          "content": dict(options)[chosen]}] if chosen else []))
+    return chosen
+
+
 async def _pasted_output(text: str) -> bool:
     """A message while a step is open may be the step's answer rather than a
     question (students often type or paste instead of clicking "Done"). The
@@ -988,27 +1031,14 @@ async def _pasted_output(text: str) -> bool:
     first, before anything goes to the teacher. Finishes the step and returns
     True when it is the answer; True as well when the student cancels the message
     (it goes nowhere); False = treat it as a question."""
-    try:
-        async with httpx.AsyncClient(timeout=10) as client:
-            r = await client.post(f"{BACKEND}/api/steps/detect", headers=_auth(),
-                                  json={"session_id": cl.user_session.get("session_id"), "text": text})
-        d = r.json() if r.status_code == 200 else None
-    except httpx.HTTPError as e:
-        log.warning("detect output failed: %s", e)
-        d = None
+    d = await _detect(text)
     if not d or d["kind"] == "question":
         return False
     n, label, needs_output = d["step"], d["label"], d.get("needs_output", True)
     if d["kind"] == "maybe":
-        question = _t("maybe_step_q", label=label)
-        answer_label = _t("opt_output" if needs_output else "opt_done", label=label)
-        options = [("answer", answer_label), ("question", _t("opt_question")), (_CANCEL, _t("opt_cancel"))]
-        chosen = await _pick(question, options, about="step")
+        chosen = await _question_or_output(n, label, needs_output)
         if chosen == _INTERRUPTED:
             return True  # the teacher moved the student meanwhile; their note says where
-        await _record({"author": "tutor", "kind": "text", "step": n, "content": question},
-                      *([{"author": "student", "kind": "text", "step": n,
-                          "content": dict(options)[chosen]}] if chosen else []))
         if chosen == _CANCEL:
             await _say(_t("cancelled"), step=n)
             return True
@@ -1148,7 +1178,7 @@ async def _show_state():
         # Waiting for this step's output, but it isn't open any more (a question
         # was added, the teacher moved the student): stop waiting, and say why.
         cl.user_session.set("awaiting_output", None)
-        label = (cl.user_session.get("labels") or {}).get(awaiting, str(awaiting))
+        label = _label(awaiting)
         why = _t("why_question" if st.get("quiz_pending") else "why_changed")
         await _say(_t("paste_stopped", label=label, why=why), kind="note", step=awaiting)
     if last is not None and st["current"] < last:
@@ -1168,7 +1198,7 @@ async def _show_state():
     if review is not None and st["current"] > review:
         # The teacher let them past the step whose output didn't match.
         cl.user_session.set("in_review", None)
-        label = (cl.user_session.get("labels") or {}).get(review, str(review))
+        label = _label(review)
         await _say(_t("step_approved", label=label), kind="result", step=review)
     if cl.user_session.get("quiz_held") and not st.get("quiz_review"):
         # The teacher decided about the quiz answer that waited. The server's note
@@ -1228,6 +1258,11 @@ async def on_finish(action: cl.Action):
     await _finish(action.payload["step"], action)
 
 
+def _label(n: int) -> str:
+    """A step's label as the student sees it (its number until it was shown)."""
+    return (cl.user_session.get("labels") or {}).get(n, str(n))
+
+
 async def _finish(n: int, action: cl.Action = None):
     """The student says step n is done: ask for the output when the step checks
     one, send it, and go on to the quiz and the next step."""
@@ -1243,12 +1278,39 @@ async def _finish(n: int, action: cl.Action = None):
             # The next message is the output (on_message). Nothing waits here, so
             # the poller can still interrupt: the teacher may move the student
             # or ask a question meanwhile.
+            await _drop_paste_cancel()  # "Done" clicked twice: the button stays only on the newest request
             cl.user_session.set("awaiting_output", n)
             cl.user_session.set("awaiting_action", action)
-            await _say(_t("paste_here", label=st["step"]["label"]), step=n)
+            cancel = cl.Action(name="cancel_paste", payload={"step": n}, label=_t("opt_cancel"))
+            cl.user_session.set("paste_cancel", cancel)
+            await _say(_t("paste_here", label=st["step"]["label"]), step=n, actions=[cancel])
             return
         r = await _post_finish(n, "")
         await _after_finish(r, n, action)
+
+
+async def _drop_paste_cancel() -> None:
+    """Take the "Cancel" button off the paste request: it was answered."""
+    cancel = cl.user_session.get("paste_cancel")
+    cl.user_session.set("paste_cancel", None)
+    if cancel is not None:
+        await cancel.remove()
+
+
+@cl.action_callback("cancel_paste")
+async def on_cancel_paste(action: cl.Action):
+    """"Done" was clicked by mistake: stop waiting for the output. The step
+    stays open, with its "Done" button."""
+    n = action.payload["step"]
+    async with cl.user_session.get("lock"):
+        await action.remove()
+        cl.user_session.set("paste_cancel", None)
+        if cl.user_session.get("awaiting_output") != n:
+            return  # sent, or stopped by the teacher, meanwhile
+        cl.user_session.set("awaiting_output", None)
+        cl.user_session.set("awaiting_action", None)
+        await _record({"author": "student", "kind": "text", "step": n, "content": _t("opt_cancel")})
+        await _say(_t("cancelled_done", label=_label(n)), step=n)
 
 
 async def _send_output(n: int, text: str):
@@ -1277,7 +1339,7 @@ async def _post_finish(n: int, output: str):
 async def _after_finish(r, n: int, action: cl.Action = None):
     """Tell the student how it went; on success, the quiz and the next step.
     Call with the lock."""
-    label = (cl.user_session.get("labels") or {}).get(n, str(n))
+    label = _label(n)
     if r is None:
         if cl.user_session.get("reset_by_lecturer"):
             await _start_over()
@@ -1317,7 +1379,7 @@ async def _after_finish(r, n: int, action: cl.Action = None):
 
 
 async def _not_this_step(st: dict, n: int):
-    label = (cl.user_session.get("labels") or {}).get(n, str(n))
+    label = _label(n)
     if st.get("finished"):
         text = _t("exam_all_done" if cl.user_session.get("exam") else "all_done")
     elif st.get("quiz_pending"):

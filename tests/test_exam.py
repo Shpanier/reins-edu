@@ -245,6 +245,9 @@ def test_a_pasted_output_never_finishes_an_exam_step_by_itself(client):
     h, sid = _student(client, "EXM-S10")
     d = client.post("/api/steps/detect", headers=h, json={"session_id": sid, "text": GOOD}).json()
     assert d["kind"] == "maybe" and "matched" not in d, d
+    # What the chat asks by after "Done" is the wording, the same for right and wrong output.
+    wrong = client.post("/api/steps/detect", headers=h, json={"session_id": sid, "text": "nothing like it"}).json()
+    assert wrong == d and d["reads_like_question"] is False
     ex = exercises.get(LAB)
     ex["exam"] = False
     try:

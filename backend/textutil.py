@@ -49,3 +49,12 @@ def looks_like_question(text: str) -> bool:
     start. Plain string rules: it errs toward asking the student."""
     t = (text or "").strip()
     return bool(t) and bool(_QUESTION_MARK.search(t) or _ASKS.search(t))
+
+
+def opens_like_question(text: str) -> bool:
+    """A question of the student's own where pasted output is expected: its first
+    line asks something (more pasted lines may follow), or the whole message is a
+    few lines that do. Terminal output may hold a question mark further down."""
+    lines = [ln for ln in (text or "").splitlines() if ln.strip()]
+    return bool(lines) and (looks_like_question(lines[0])
+                            or (len(lines) <= 3 and looks_like_question("\n".join(lines))))
