@@ -17,7 +17,7 @@ While a question is open, the tutor knows it and never answers it for them.
 """
 from typing import Any, Optional
 
-from backend import db, pacing, textutil
+from backend import db, pacing, switches, textutil
 
 ANSWER_IN_CHAT = ("detect", "confirm", "answer")
 
@@ -29,13 +29,18 @@ def answer_in_chat(ex: Optional[dict[str, Any]]) -> str:
 
 def pending(session_id: str, ex: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
     """The questions waiting for this student's answer, oldest first. A quiz
-    question's step is shown by its label (e.g. "B6")."""
+    question's step is shown by its label (e.g. "B6"). `parts`: how many things
+    it asks, when the chat should say so (switches.py, fair_grading), else 0.
+    `to_complete`: partly answered, and the student may add what is missing."""
     with db.conn() as c:
         rows = c.execute(
-            "SELECT id, body, source, quiz_step FROM probes WHERE session_id = ? AND status = 'pending' "
+            "SELECT id, body, source, quiz_step, first_answer FROM probes WHERE session_id = ? AND status = 'pending' "
             "ORDER BY id", (session_id,)).fetchall()
+    fair = bool(rows) and switches.on("fair_grading", ex)
     return [{"id": r["id"], "body": r["body"], "source": r["source"],
-             "quiz_step": pacing.label(ex, r["quiz_step"]) if r["quiz_step"] and ex else None}
+             "quiz_step": pacing.label(ex, r["quiz_step"]) if r["quiz_step"] and ex else None,
+             "parts": textutil.question_parts(r["body"]) if fair else 0,
+             "to_complete": bool(r["first_answer"])}
             for r in rows]
 
 

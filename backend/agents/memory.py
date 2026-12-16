@@ -75,6 +75,46 @@ def prior_probes(session_id: str) -> list[str]:
     return [sanitize(r["body"]) for r in rows]
 
 
+# --- what was already tried on this step -------------------------------------------------------
+
+TRIES_OUTPUT_MAX = 1_200   # of the last output that wasn't accepted
+
+
+def tries_block(session_id: str, ex: Optional[dict[str, Any]]) -> str:
+    """For the tutor (backend/switches.py, notice_tries): the outputs pasted for the step
+    the student is on that weren't accepted, which the conversation doesn't hold. Empty
+    when there are none, and in an exam (where no output is ever turned down)."""
+    from backend import exam, pacing, steps  # lazy, as below
+    if not ex or not pacing.is_paced(ex) or exam.enabled(ex):
+        return ""
+    cur = steps.current_step(session_id)
+    if cur > len(steps.steps_of(ex)):
+        return ""
+    since = transcript.restarted_at(session_id)
+    with db.conn() as c:
+        last = c.execute(
+            "SELECT answer, missing, created_at FROM step_checks WHERE session_id = ? AND step = ? "
+            "AND status IN ('waiting', 'returned') " + ("AND created_at >= ? " if since else "")
+            + "ORDER BY id DESC LIMIT 1", (session_id, cur, since) if since else (session_id, cur)).fetchone()
+        if last is None:
+            return ""
+        times = c.execute(
+            "SELECT COUNT(*) AS n FROM chat_transcript WHERE session_id = ? AND author = 'student' "
+            "AND kind = 'output' AND step = ?" + (" AND created_at >= ?" if since else ""),
+            (session_id, cur, since) if since else (session_id, cur)).fetchone()["n"]
+    try:
+        lacked = [str(m) for m in json.loads(last["missing"] or "[]")]
+    except ValueError:
+        lacked = []
+    lines = [f"OUTPUT THEY PASTED FOR STEP {pacing.label(ex, cur)} THAT WASN'T ACCEPTED "
+             f"(sent {max(1, times)} time(s); this is the latest):",
+             _clip(last["answer"], TRIES_OUTPUT_MAX)]
+    if lacked:
+        lines.append("What the check looked for and didn't find: " + "; ".join(_short(m, 100) for m in lacked) + ".")
+    lines.append("Use it to find what is really wrong now. Don't write the expected output for them.")
+    return sanitize("\n".join(lines))
+
+
 # --- memory that follows the steps ------------------------------------------------------------
 
 def _clip(text: str, n: int = BODY_MAX) -> str:

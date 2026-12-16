@@ -25,6 +25,7 @@ from backend.routes import (
     broadcast as broadcast_routes,
     client_config,
     courses as course_routes,
+    explain as explain_routes,
     exercises as ex_routes,
     files,
     grade,
@@ -190,6 +191,7 @@ app.include_router(setup_routes.router, prefix="/api")
 app.include_router(notification_routes.router, prefix="/api")
 app.include_router(update_routes.router, prefix="/api")
 app.include_router(wizard_routes.router, prefix="/api")
+app.include_router(explain_routes.router, prefix="/api")
 
 
 @app.get("/healthz")

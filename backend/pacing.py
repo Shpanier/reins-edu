@@ -52,7 +52,7 @@ import json
 import re
 from typing import Any, Optional
 
-from backend import db, exam, steps, textutil
+from backend import db, exam, steps, switches, textutil
 
 # Stored size of a pasted output (the teacher sees the end of a long one).
 _OUTPUT_MAX = 50_000
@@ -171,6 +171,14 @@ def check_output(step: dict[str, Any], output: str) -> list[str]:
     return [r["hint"] for r in output_rules(step) if not re.search(r["match"], text, re.M)]
 
 
+def looked_for(step: dict[str, Any], output: str) -> list[str]:
+    """What the failed checks looked for, in the lecturer's words: only a check that
+    was given a `hint:`. A bare pattern would show the student the expected output."""
+    text = (output or "").replace("\r\n", "\n").replace("\u00a0", " ")
+    return [str(r["hint"]) for r in step.get("expect_output") or []
+            if isinstance(r, dict) and r.get("hint") and not re.search(r["match"], text, re.M)]
+
+
 def solution_output(solution: Optional[dict[str, Any]]) -> str:
     """What the actions of a step's guided solution (teacher.yaml `solution`)
     print, one after the other."""
@@ -274,6 +282,7 @@ def quiz_items(ex: dict[str, Any]) -> list[dict[str, Any]]:
             items.append({
                 "key": key, "step": n, "label": label(ex, n), "q": q["q"],
                 "answer": q.get("answer") or "",
+                "rubric": rubric_text(q.get("rubric")),
                 "always": always,
                 "approved": bool(a["approved"]) if a else always,
                 "body": (a or {}).get("body") or q["q"],
@@ -382,6 +391,20 @@ def ask_finished(ex: dict[str, Any], key: str, course_id: Optional[str]) -> int:
                       "VALUES (?, ?, 'quiz', ?, ?)", (r["id"], item["body"], key, item["step"]))
             asked += 1
     return asked
+
+
+def rubric_text(rubric: Any) -> str:
+    """A quiz question's `rubric:` (teacher.yaml) as text: written as text, or as
+    what each grade needs ({2: ..., 1: ..., 0: ...})."""
+    if isinstance(rubric, dict):
+        return "; ".join(f"{k}: {str(v).strip()}" for k, v in rubric.items() if str(v or "").strip())
+    return str(rubric or "").strip()
+
+
+def quiz_rubric(ex: dict[str, Any], key: str) -> Optional[str]:
+    """The lecturer's rubric of a quiz question, for the grader (backend/switches.py, fair_grading)."""
+    item = next((i for i in quiz_items(ex) if i["key"] == key), None)
+    return (item or {}).get("rubric") or None
 
 
 def quiz_reference(ex: dict[str, Any], key: str) -> Optional[str]:
@@ -529,7 +552,18 @@ def state(session: dict[str, Any], ex: dict[str, Any]) -> dict[str, Any]:
             "markdown": step_text(ex, cur),
             "needs_output": bool(output_rules(st)),
         }
+        if switches.on("resume_card", ex):
+            out["step"]["resume"] = resume_text(ex, cur)
     return out
+
+
+def resume_text(ex: dict[str, Any], n: int) -> str:
+    """How to bring the student's environment back to where step n starts: the step's
+    `resume:` (exercise.yaml, Markdown), else the nearest earlier step's. "" = not written."""
+    for st in reversed(steps.steps_of(ex)[:n]):
+        if str(st.get("resume") or "").strip():
+            return str(st["resume"]).strip()
+    return ""
 
 
 def _complete(c, ex: dict[str, Any], sid: str, n: int) -> int:
@@ -594,7 +628,9 @@ def finish(session: dict[str, Any], ex: dict[str, Any], n: int, output: str) -> 
             )
             quiz = _complete(c, ex, sid, cur)
     if held:
-        return {"status": "missing", "missing": missing, "state": state(session, ex)}
+        # Told to the student only when the lecturer turned that on (switches.py, notice_tries).
+        seen = looked_for(step, output) if switches.on("notice_tries", ex) else []
+        return {"status": "missing", "missing": missing, "looked_for": seen, "state": state(session, ex)}
     from backend import plans  # plans imports pacing; avoids a cycle at import
     plans.settle(ex, sid)  # steps out of their path that they just came to: passed, and the results sent
     if is_exam:

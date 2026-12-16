@@ -12,11 +12,16 @@ import os
 
 from crewai import Agent, Crew, Process, Task
 
+from backend import switches
 from backend.agents.llm import claude_llm, default_model_name, gemini_llm
 from backend.agents.memory import session_transcript
 from backend.agents.schemas import Answer
 
 LEVELS = ("nudge", "normal", "more", "direct")
+# The whole answer, code and all, for the lecturer to send when they decide the
+# student should simply get it. Not one of the help levels: it is drafted only when
+# the lecturer asks for it, and never saved into the question bank.
+FULL = "full"
 
 # One answer in two languages is quick, but a slow model under load took ~30 s
 # for several texts in class, so the agent default (30 s) is too short.
@@ -26,7 +31,7 @@ MAX_TOKENS = int(os.environ.get("TUTOR_MAX_TOKENS", "4096"))
 # Proven instruction text, carried over from the old variants_gen so the
 # drafting behaviour (concrete, grounded, no full solutions) is unchanged; the
 # direct answer was added after the October 2026 classes.
-_RULES = """\
+_GROUNDED = """\
 Write ONE answer, in BOTH English and Hebrew (same meaning in both languages).
 
 Make the reply CONCRETE and grounded in *this* student's situation:
@@ -38,7 +43,9 @@ Make the reply CONCRETE and grounded in *this* student's situation:
     vague advice like "think about how to tokenize the input".
   • Keep code identifiers (function/struct names, language keywords) in Latin letters
     even inside the Hebrew text.
+"""
 
+_RULES = _GROUNDED + """
 NEVER include the full working solution of the exercise, or of a whole step,
 or a complete function body. Always follow the INSTRUCTOR NOTES (for example,
 never state numbers the notes say not to reveal).
@@ -73,6 +80,16 @@ student's whole exercise or a whole step for them.""",
 }
 
 
+_FULL_RULES = _GROUNDED + """
+This text is the FULL ANSWER. The lecturer reads it first and sends it only when they decide
+that this student should get the answer itself. For this text only, the rules above about not
+giving code or solutions don't apply: give the complete answer to what the student asked about
+the step they are on, with the exact commands or code, in order, and one short line on why each
+part is there. Don't hold anything back and don't ask questions. Nothing about later steps, and
+no answer to a question the student still has to answer in the chat. The INSTRUCTOR NOTES
+still hold.
+"""
+
 _LANG_NAMES = {"he": "Hebrew", "en": "English"}
 
 
@@ -95,16 +112,24 @@ def _translate_rule(translate_to: str | None) -> str:
 def _build_crew(system_prompt: str, transcript: str, student_question: str, level: str,
                 course: str = "Operating Systems", model: str | None = None,
                 translate_to: str | None = None) -> Crew:
-    if level not in _LEVEL_RULES:
-        raise ValueError(f"unknown answer level {level!r} (use {', '.join(LEVELS)})")
+    if level != FULL and level not in _LEVEL_RULES:
+        raise ValueError(f"unknown answer level {level!r} (use {', '.join((*LEVELS, FULL))})")
+    if level == FULL:
+        rules = _FULL_RULES
+    else:
+        rules = f"{_RULES}\n{_LEVEL_RULES[level]}\n"
+        if switches.on("short_answers"):
+            rules += f"\n{switches.SHORT_RULE}\n"
     llm = (claude_llm(model, timeout=TIMEOUT_SEC, max_tokens=MAX_TOKENS) if model
            else gemini_llm(timeout=TIMEOUT_SEC, max_tokens=MAX_TOKENS))
     agent = Agent(
         role="REINS Edu teaching assistant",
         goal="Draft bilingual help a teacher will review before it reaches the student.",
         backstory=(
-            f"You assist an instructor in a {course} lab. You never hand "
-            "students full solutions; you meet them exactly where their code is."
+            f"You assist an instructor in a {course} lab. "
+            + ("The instructor asked you for the full answer, to decide themselves whether to send it."
+               if level == FULL else
+               "You never hand students full solutions; you meet them exactly where their code is.")
         ),
         llm=llm,
         verbose=False,
@@ -116,7 +141,7 @@ def _build_crew(system_prompt: str, transcript: str, student_question: str, leve
             "CONVERSATION SO FAR (oldest first) — use it as memory; refer back to "
             f"what the student already tried and asked:\n{transcript}\n\n"
             f"The student's latest question is:\n{student_question}\n\n"
-            f"{_RULES}\n{_LEVEL_RULES[level]}\n"
+            f"{rules}\n"
             f"{_translate_rule(translate_to)}"
         ),
         expected_output=(

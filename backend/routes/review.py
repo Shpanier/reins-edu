@@ -2,10 +2,15 @@
 
 Toggle `review_mode` on; every student /ask is held in `pending_reviews` and
 shown to the teacher at once, with its answers drafted meanwhile, one model
-call each, all at the same time (table review_answers): three Socratic levels
-(nudge, normal, more) and a direct one by the default model, plus an extra
-answer by the best model (slot 'best', CLAUDE_BEST_MODEL, Opus; its level is a
-setting, direct by default). Each answer is in English and Hebrew. The
+call each, all at the same time (table review_answers). Which ones is a setting
+(review_slots), three by default, since each costs tokens: the Socratic levels
+(nudge, normal, more), a direct one and the full answer (slot 'full': code and
+all) by the default model, and an answer by the best model (slot 'best',
+CLAUDE_BEST_MODEL, Opus; its level is a setting, direct by default). The teacher
+can have any of the others drafted for one question. Beside them the card offers
+what the exercise package already says (slot 'exact': the model answer of the
+question the student was asked, the step's solution, its correct result), which
+costs no tokens. Each answer is in English and Hebrew. The
 dashboard polls `/api/reviews/pending` and shows every answer as soon as it is
 ready, the first that finished on top; a failed draft says so and can be
 drafted again (`/api/reviews/{id}/regenerate`, also "redo with" a stronger
@@ -40,7 +45,8 @@ quickest) also names the question's language and translates it
 
 Settings (system_settings, GET/POST /api/reviews/config):
   review_translate_to   he | en | off
-  review_best_answer    on | off: the extra answer by the best model (default on)
+  review_slots          the answers to draft, comma-separated (DRAFT_SLOTS); default nudge, more
+                        and best (direct when there is no key for the best model); "" = none
   review_best_level     nudge | normal | more | direct (default direct)
   review_save_to_bank   on | off: the "save to the question bank" box's default (on)
 """
@@ -56,8 +62,9 @@ from typing import Any, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from backend import (bank, broadcast, claude_student, db, deps, exercises, prompting, steps, student_llm, textutil,
-                     transcript, whereabouts)
+from backend import (bank, broadcast, claude_student, db, deps, exercises, prompting, sent_answers, steps, student_llm,
+                     textutil, transcript, whereabouts)
+from backend import params as param_utils
 from backend.agents import llm as agent_llm
 from backend.agents import tutor
 from backend.prompts import course_name
@@ -68,7 +75,11 @@ router = APIRouter()
 
 LEVELS = ("nudge", "normal", "more", "direct")
 BEST_SLOT = "best"
-SLOTS = (*LEVELS, BEST_SLOT)
+FULL_SLOT = tutor.FULL
+SLOTS = (*LEVELS, FULL_SLOT, BEST_SLOT)
+# What most of the answers sent in class were (November and December 2026): the best
+# model's direct answer, "more" and a nudge.
+DEFAULT_SLOTS = ("nudge", "more", BEST_SLOT)
 ANSWER_STATUSES = ("drafting", "ready", "failed", "replaced")
 
 # One event per pending review id. The /ask handler awaits the event; the
@@ -249,11 +260,27 @@ def best_answer() -> dict[str, Any]:
     level = _setting("review_best_level")
     return {
         "available": available,
-        "enabled": available and _setting("review_best_answer") != "off",
+        "enabled": available and BEST_SLOT in chosen_slots(),
         "model": model or None,
         "label": student_llm.model_label(model) if model else None,
         "level": level if level in LEVELS else "direct",
     }
+
+
+def chosen_slots() -> list[str]:
+    """The answers the teacher wants drafted for each question, in SLOTS order
+    (best included even when it isn't available: see plan_slots)."""
+    stored = _setting("review_slots")
+    if stored is None:
+        # Before review_slots there was only a switch for the best model's answer.
+        default = DEFAULT_SLOTS if _setting("review_best_answer") != "off" else ("nudge", "more", "direct")
+        return [s for s in SLOTS if s in default]
+    wanted = stored.split(",")
+    return [s for s in SLOTS if s in wanted]
+
+
+def set_slots(slots: list[str]) -> None:
+    _set_setting("review_slots", ",".join(s for s in SLOTS if s in slots))
 
 
 def save_to_bank_default() -> bool:
@@ -261,13 +288,18 @@ def save_to_bank_default() -> bool:
 
 
 def plan_slots() -> list[dict[str, Any]]:
-    """The answers to draft for a new question: the four levels by the default
-    model, plus the best model's answer when it is on."""
-    slots = [{"slot": lvl, "level": lvl, "model": None} for lvl in LEVELS]
+    """The answers to draft for a new question (chosen_slots). Without a key for
+    the best model, its place is taken by the default model at the same level."""
     best = best_answer()
-    if best["enabled"]:
-        slots.append({"slot": BEST_SLOT, "level": best["level"], "model": best["model"]})
-    return slots
+    out: list[dict[str, Any]] = []
+    for s in chosen_slots():
+        if s != BEST_SLOT:
+            out.append({"slot": s, "level": s, "model": None})
+        elif best["available"]:
+            out.append({"slot": BEST_SLOT, "level": best["level"], "model": best["model"]})
+    if BEST_SLOT in chosen_slots() and not best["available"] and best["level"] not in {x["slot"] for x in out}:
+        out.append({"slot": best["level"], "level": best["level"], "model": None})
+    return out
 
 
 # --- drafting ----------------------------------------------------------------
@@ -482,6 +514,8 @@ def review_config(teacher: dict = Depends(deps.require_teacher)):
         "regen_models": student_llm.regen_models(),
         "translate_to": translate_to(),
         "best_answer": best_answer(),
+        # The answers drafted for each question, of all those that can be.
+        "slots": [x["slot"] for x in plan_slots()],
         "save_to_bank": save_to_bank_default(),
         "class_minutes": broadcast.active_minutes(),
     }
@@ -491,6 +525,7 @@ class ReviewConfigRequest(BaseModel):
     translate_to: Optional[Literal["he", "en", "off"]] = None
     best_answer: Optional[bool] = None
     best_level: Optional[Literal["nudge", "normal", "more", "direct"]] = None
+    slots: Optional[list[Literal["nudge", "normal", "more", "direct", "full", "best"]]] = None
     save_to_bank: Optional[bool] = None
 
 
@@ -499,8 +534,10 @@ def set_review_config(req: ReviewConfigRequest, teacher: dict = Depends(deps.req
     """Change a setting (applies to questions asked from now on)."""
     if req.translate_to is not None:
         _set_setting("review_translate_to", req.translate_to)
+    if req.slots is not None:
+        set_slots(list(req.slots))
     if req.best_answer is not None:
-        _set_setting("review_best_answer", "on" if req.best_answer else "off")
+        set_slots([*[s for s in chosen_slots() if s != BEST_SLOT], *([BEST_SLOT] if req.best_answer else [])])
     if req.best_level is not None:
         _set_setting("review_best_level", req.best_level)
     if req.save_to_bank is not None:
@@ -511,11 +548,42 @@ def set_review_config(req: ReviewConfigRequest, teacher: dict = Depends(deps.req
 # --- pending queue --------------------------------------------------------
 
 _ITEM_SQL = """
-    SELECT r.*, u.username, s.exercise AS exercise_id, s.course_id
+    SELECT r.*, u.username, s.exercise AS exercise_id, s.course_id, s.variant
     FROM pending_reviews r
     JOIN sessions s ON s.id = r.session_id
     JOIN users u    ON u.id = s.user_id
 """
+
+
+def exact_answers(session: dict[str, Any], ex: Optional[dict[str, Any]], step: Optional[dict[str, Any]],
+                  variant: Optional[str]) -> list[dict[str, Any]]:
+    """The answers the exercise package already has for the step the student is on, ready
+    to send and free of tokens: [{kind, step, question, text, personal}]. First the model
+    answer of the question the chat asked and still waits for, then the step's solution,
+    then its correct result (backend/sent_answers.py). The text holds this student's own
+    values; `personal`: it has some, so it doesn't suit the whole class."""
+    if not ex or not step:
+        return []
+    found = next((o for o in sent_answers.options(ex) if o["n"] == step["n"]), None)
+    if found is None:
+        return []
+    with db.conn() as c:
+        waiting = {" ".join(r["body"].split()) for r in c.execute(
+            "SELECT body FROM probes WHERE session_id = ? AND (status = 'pending' OR review_status = 'waiting')",
+            (session["id"],))}
+    raw = [("question", q["q"], q["answer"]) for q in found["questions"] if " ".join(q["q"].split()) in waiting]
+    raw += [("solution", "", found["solution"]), ("result", "", found["result"])]
+    try:
+        values = (exercises.variant(ex["exercise_id"], variant) or {}).get("params") or {}
+    except KeyError:
+        values = {}
+    out = []
+    for kind, question, text in raw:
+        if not (text or "").strip():
+            continue
+        own = param_utils.substitute_brief(text, values, ex.get("param_labels") or [])
+        out.append({"kind": kind, "step": step["n"], "question": question, "text": own, "personal": own != text})
+    return out
 
 
 def _item(r) -> dict:
@@ -545,6 +613,7 @@ def _item(r) -> dict:
     shown = item["step"]["n"] if item["step"] else 0
     sol = lab[shown - 1].get("solution") if 1 <= shown <= len(lab) else None
     item["solution"] = sol if isinstance(sol, dict) else None
+    item["exact"] = exact_answers(session, ex, item["step"], r["variant"])
     item["before"] = whereabouts.before(r["session_id"], ex, r["question"], r["created_at"])
     if not item["answers"] and not item["drafting"]:
         # A question from before answers had rows of their own: its four columns.
@@ -567,14 +636,16 @@ def pending_reviews(teacher: dict = Depends(deps.require_teacher)):
 
 
 class SelectRequest(BaseModel):
-    # A drafted answer's slot ('nudge' | 'normal' | 'more' | 'direct' | 'best'),
-    # 'bank' (the question bank's answer; `text` then carries it) or 'own' (the
-    # teacher's own text in `text`).
+    # A drafted answer's slot ('nudge' | 'normal' | 'more' | 'direct' | 'full' | 'best'),
+    # 'bank' (the question bank's answer; `text` then carries it), 'own' (the
+    # teacher's own text in `text`), or 'exact' (the package's own answer in `text`,
+    # `exact_kind` says which: recorded as an answer the student was given).
     chosen: str = Field(max_length=16)
     lang: Literal["en", "he"] = "en"
     # The exact text to send the student (the teacher-edited box content). When
     # omitted, the stored answer for (chosen, lang) is used as-is.
     text: Optional[str] = None
+    exact_kind: Optional[Literal["question", "solution", "result"]] = None
     # Save the answer into the exercise's question bank (backend/bank.py). For
     # 'bank' and 'own', `level` says which level it is saved as (default normal).
     save_to_bank: bool = False
@@ -606,12 +677,12 @@ def select_variant(review_id: int, req: SelectRequest, teacher: dict = Depends(d
         raise HTTPException(404, "Unknown review")
     if r["status"] != "pending":
         raise HTTPException(409, f"Review already {r['status']}")
-    if req.chosen in ("bank", "own"):
+    if req.chosen in ("bank", "own", "exact"):
         level, stored, model = req.chosen, None, None
     elif req.chosen in SLOTS:
         level, stored, model = _answer_for(review_id, req.chosen, req.lang)
     else:
-        raise HTTPException(422, f"chosen must be one of {', '.join(SLOTS)}, bank or own")
+        raise HTTPException(422, f"chosen must be one of {', '.join(SLOTS)}, bank, own or exact")
     # The student receives exactly this text (edited box, or the answer).
     final = (req.text or "").strip() or (stored or "").strip()
     if not final:
@@ -621,9 +692,13 @@ def select_variant(review_id: int, req: SelectRequest, teacher: dict = Depends(d
                    (level, req.chosen, req.lang, final))
     if not live:
         deliver_late(review_id)
+    if req.chosen in ("exact", FULL_SLOT):
+        _note_given(r, req, final, teacher)
     out: dict[str, Any] = {"ok": True, "chosen": req.chosen, "lang": req.lang,
                            "delivered": "now" if live else "later", "saved_to_bank": False, "sent_to_class": 0}
-    if req.save_to_bank:
+    # The answer itself never goes into the bank: from there it could reach a student who
+    # only asked something similar. (It is in the package already, or one click away.)
+    if req.save_to_bank and req.chosen not in ("exact", FULL_SLOT):
         try:
             ex = exercises.get(r["exercise"])
             step = steps.current_step(r["session_id"]) if steps.steps_of(ex) else None
@@ -651,6 +726,22 @@ def select_variant(review_id: int, req: SelectRequest, teacher: dict = Depends(d
             log.warning("review %s: sending to the class failed: %s", review_id, e)
             out["class_error"] = str(e)
     return out
+
+
+def _note_given(r, req: SelectRequest, text: str, teacher: dict[str, Any]) -> None:
+    """The student was given the answer itself: kept in sent_answers, so the dashboard and the
+    reports flag it, as when it is sent from "Send the answer"."""
+    try:
+        ex = exercises.get(r["exercise"])
+        step = whereabouts.step_of({"id": r["session_id"], "exercise": r["exercise"], "course_id": r["course_id"]}, ex)
+    except KeyError:
+        step = None
+    kind = (req.exact_kind or "text") if req.chosen == "exact" else "text"
+    with db.conn() as c:
+        c.execute("INSERT INTO sent_answers (session_id, exercise, step, kind, question, text, sent_by) "
+                  "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                  (r["session_id"], r["exercise"], step["n"] if step else None, kind, r["question"], text,
+                   teacher.get("id")))
 
 
 # --- answered questions: sending one to the class later ---------------------
@@ -801,14 +892,16 @@ class RegenerateRequest(BaseModel):
     # 'strong' = CLAUDE_STRONG_MODEL (Sonnet), 'best' = CLAUDE_BEST_MODEL (Opus);
     # None: each answer's own model again (a failed draft, tried again).
     model: Optional[Literal["strong", "best"]] = None
-    # Which answers: default the four levels (with a model), or the failed ones (without).
-    slots: Optional[list[Literal["nudge", "normal", "more", "direct", "best"]]] = None
+    # Which answers: default the ones on the card (with a model), or the failed ones (without).
+    # One that isn't on the card is drafted for this question only.
+    slots: Optional[list[Literal["nudge", "normal", "more", "direct", "full", "best"]]] = None
 
 
 @router.post("/reviews/{review_id}/regenerate")
 async def regenerate(review_id: int, req: RegenerateRequest, teacher: dict = Depends(deps.require_teacher)):
-    """Draft answers again, from the same point in the conversation: the four
-    levels with a stronger model, or the failed ones with their own model. The
+    """Draft answers again, from the same point in the conversation: the ones on
+    the card with a stronger model, or the failed ones with their own model; or
+    (slots) an answer the settings leave out, for this question only. The
     earlier answers of those slots are replaced; the new ones appear in the
     queue as they finish. The student keeps waiting; nothing is sent until the
     teacher picks."""
@@ -833,12 +926,15 @@ async def regenerate(review_id: int, req: RegenerateRequest, teacher: dict = Dep
     if req.slots:
         wanted = [s for s in req.slots if s not in busy]
     elif model:
-        wanted = [lvl for lvl in LEVELS if lvl not in busy]
+        shown = {a["slot"] for a in finished if a["slot"] != BEST_SLOT}
+        wanted = [s for s in SLOTS if s in (shown or LEVELS) and s not in busy and s != BEST_SLOT]
     else:
         wanted = [a["slot"] for a in finished if a["status"] == "failed" and a["slot"] not in busy]
     if not wanted:
         raise HTTPException(409, "Nothing to draft again (still drafting, or no failed answer).")
     best = best_answer()
+    if BEST_SLOT in wanted and not best["available"]:
+        raise HTTPException(400, "That model isn't configured (ANTHROPIC_API_KEY, CLAUDE_BEST_MODEL).")
     slots = []
     for s in wanted:
         level = best["level"] if s == BEST_SLOT else s

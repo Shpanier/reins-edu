@@ -438,6 +438,25 @@ CREATE INDEX IF NOT EXISTS idx_step_checks_created ON step_checks(created_at);
 CREATE INDEX IF NOT EXISTS idx_probes_answered ON probes(answered_at);
 CREATE INDEX IF NOT EXISTS idx_submissions_created ON submissions(created_at);
 
+-- When each of the lecturer's switches was turned on or off (backend/switches.py).
+CREATE TABLE IF NOT EXISTS switch_log (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    name        TEXT NOT NULL,
+    is_on       INTEGER NOT NULL,
+    changed_by  INTEGER,
+    at          TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+-- "Explain simply" was used (backend/routes/explain.py): that, the step and the
+-- time. Never what the student asked or what they were told.
+CREATE TABLE IF NOT EXISTS explain_uses (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id  TEXT NOT NULL,
+    step        INTEGER,
+    at          TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS ix_explain_uses ON explain_uses(session_id, at);
+
 -- Each lecturer's "seen up to" for the dashboard's bell (backend/notifications.py).
 -- No foreign key: deleting an account must not depend on it.
 CREATE TABLE IF NOT EXISTS notification_seen (
@@ -558,6 +577,11 @@ def init_schema() -> None:
             "teacher_note": "TEXT",
             "reviewed_at": "TEXT",
             "auto_why": "TEXT",  # the grader's one-line reason for auto_grade
+            # A partly right answer the student may complete once (backend/switches.py,
+            # fair_grading): what they wrote first, its grade and the grader's reason.
+            "first_answer": "TEXT",
+            "first_grade": "INTEGER",
+            "first_why": "TEXT",
         })
         # NULL = the password is still the login code (backend/passwords.py).
         # email / student_id / group_name come from a CSV import (backend/roster.py).
