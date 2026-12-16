@@ -68,6 +68,8 @@ SOLUTION_SOURCES = ("document", "model")
 SOLUTION_PATH_KEYS = ("do", "code", "why", "output")
 # About this many questions in the question bank cover most of what a class asks.
 BANK_TARGET = 50
+# A longer opening message draws a warning (a class lab's has 100 to 350).
+BRIEF_WORDS = 600
 _IMPLICIT_VARIANT = {"id": "default", "params": {}, "test_inputs": []}
 
 
@@ -225,6 +227,15 @@ def validate_package(path: Path) -> dict[str, Any]:
                 warnings.append(f"step {i}: a quiz question has no `answer:`; the grader will have no model answer")
             if isinstance(q, dict) and "always" in q and not isinstance(q["always"], bool):
                 errors.append(f"step {i}: a quiz question's `always:` must be true or false")
+            if isinstance(q, dict) and q.get("rubric") is not None and not isinstance(q["rubric"], (str, dict)):
+                errors.append(f"step {i}: a quiz question's `rubric:` is text, or what each grade needs "
+                              "({2: ..., 1: ...})")
+            parts = textutil.question_parts(str(q.get("q") or "") if isinstance(q, dict) else str(q))
+            if parts >= 3:
+                warnings.append(f"step {i}: a quiz question asks {parts} things at once; students lose points on "
+                                "the part they miss. Ask one or two, and say what a full answer needs")
+        if st.get("resume") is not None and not isinstance(st["resume"], str):
+            errors.append(f"step {i}: `resume:` is text (Markdown): how to bring the environment back")
         if st.get("solution") is not None:
             problems = solution_problems(st["solution"])
             errors.extend(f"step {i}: {p}" for p in problems)
@@ -246,6 +257,11 @@ def validate_package(path: Path) -> dict[str, Any]:
             f"step {w['step']}: `{w['line']}` — {w['message']}")
     if ex.get("check_command") and not str(ex["check_command"]).split()[0] in ("python", "python3", "py"):
         errors.append("check_command must run python (e.g. 'python checks.py'): the plugin runs nothing else")
+
+    words = len(str(ex.get("brief_md") or "").split())
+    if words > BRIEF_WORDS:
+        warnings.append(f"the opening message (brief_md) has {words} words; students said that long texts hide "
+                        f"what matters. About {BRIEF_WORDS} at most, with one line per command")
 
     faq = ex.get("faq") or []
     files = sorted(p.name for p in (path / FILES_DIR).iterdir()) if (path / FILES_DIR).is_dir() else []

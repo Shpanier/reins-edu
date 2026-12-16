@@ -528,3 +528,17 @@ def test_an_answer_with_the_students_own_values_is_marked(monkeypatch):
 def test_a_rubric_can_be_text_or_grades(tmp_path):
     assert pacing.rubric_text("needs a reason") == "needs a reason" and pacing.rubric_text(None) == ""
     assert pacing.rubric_text({2: "both", 0: ""}) == "2: both"
+
+
+def test_an_author_is_warned_about_crowded_questions_and_long_openings(tmp_path):
+    import yaml
+    d = tmp_path / "crowded"
+    d.mkdir()
+    (d / "exercise.yaml").write_text(yaml.safe_dump({
+        "exercise_id": "crowded", "title_en": "x", "default_mode": "mentor", "brief_md": "word " * 700,
+        "steps": [{"title": "a", "text": "a", "resume": ["not text"]}]}), encoding="utf-8")
+    (d / "teacher.yaml").write_text(yaml.safe_dump({"steps": [
+        {"quiz": [{"q": "What? Why? How?", "answer": "x", "rubric": 5}]}]}), encoding="utf-8")
+    r = packages.validate_package(d)
+    assert any("700 words" in w for w in r["warnings"]) and any("3 things at once" in w for w in r["warnings"])
+    assert any("rubric" in e for e in r["errors"]) and any("resume" in e for e in r["errors"])

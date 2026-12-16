@@ -115,6 +115,7 @@ steps:
     quiz:                                     # questions after the step
       - q: What does the program you just ran do?
         answer: It prints the text to the screen.   # the model answer for grading
+        rubric: "2: prints. 1: runs, but not what."  # optional: what each grade needs
         always: true                          # asked without your approval
       - q: Why does range(1, 6) stop at 5?
         answer: range stops before its end value.   # asked once you approve it
