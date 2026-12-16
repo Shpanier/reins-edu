@@ -564,14 +564,26 @@ export interface RegenModel {
   label: string;
 }
 
-/** Which answer: the four levels by the default model, or the best model's. */
-export type AnswerSlot = AnswerLevel | "best";
+/** A drafted answer's level: one of the four help levels, or the full answer, code and all. */
+export type DraftLevel = AnswerLevel | "full";
+/** Which answer: one of the levels by the default model, or the best model's. */
+export type AnswerSlot = DraftLevel | "best";
+
+/** The answer the exercise package already has for the student's step (backend/routes/review.py, exact_answers). */
+export interface ExactAnswer {
+  kind: "question" | "solution" | "result";
+  step: number;
+  question: string;
+  text: string;
+  /** It holds this student's own values, so it doesn't suit the whole class. */
+  personal: boolean;
+}
 
 /** One drafted answer of a question (one model call each, GET /api/reviews/pending). */
 export interface ReviewAnswer {
   id: number | null; // null: a question from before answers had rows of their own
   slot: AnswerSlot;
-  level: AnswerLevel;
+  level: DraftLevel;
   model: string | null;
   /** The model's short name ("Opus 5.5"). */
   label: string | null;
@@ -615,6 +627,8 @@ export interface PendingReview {
   step: ReviewStep | null;
   /** That step's guided solution (teacher.yaml), when the lab has one. */
   solution?: StepSolution | null;
+  /** The package's own answers for that step, ready to send (no model call). */
+  exact?: ExactAnswer[];
   /** The chat just before the question. */
   before: ReviewBefore;
 }
@@ -662,10 +676,23 @@ export interface ReviewConfig {
     label: string | null;
     level: AnswerLevel;
   };
+  /** The answers drafted for each question. */
+  slots: AnswerSlot[];
   /** The default of the "save to the question bank" box. */
   save_to_bank: boolean;
   /** "All students" = those active on the exercise in the last this many minutes. */
   class_minutes: number;
+}
+
+/** The switches for what students get (backend/switches.py). */
+export type SwitchId =
+  | "fair_grading" | "short_answers" | "explain_simply" | "sheet_panel" | "notice_tries" | "question_button"
+  | "quick_answers" | "resume_card" | "mixed_text";
+
+export interface SwitchesView {
+  switches: { id: SwitchId; on: boolean; since: string | null; in_exams: boolean }[];
+  /** How often "Explain simply" was used, and in how many sessions; never what was asked. */
+  explain_uses: { times: number; students: number };
 }
 
 /** What a send did (POST /api/reviews/{id}/select). */
@@ -766,6 +793,8 @@ export interface PacingStudent {
    *  or recorded as it was in an exam. */
   flags: { step: number; label: string; missing: string[]; output: string; forced: boolean }[];
   quiz: PacingAnswer[];
+  /** How many times they used "Explain simply" (never what they asked). */
+  explained?: number;
 }
 
 export interface PacingCourse {

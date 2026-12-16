@@ -2,8 +2,8 @@ import "../styles/pacing.css";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  AlertTriangle, BookCheck, Check, ListChecks, CheckCircle2, ChevronDown, FastForward, Gauge, HelpCircle, Hourglass, Info, Lock,
-  LockOpen,
+  AlertTriangle, BookCheck, Check, ListChecks, CheckCircle2, ChevronDown, FastForward, Gauge, HelpCircle, Hourglass, Info, Lightbulb,
+  Lock, LockOpen,
   PenLine, Search, Undo2, User, Users,
 } from "lucide-react";
 import { api } from "../api";
@@ -814,7 +814,7 @@ function Students({ exerciseId, course, courses, total, steps, onChange, live, h
                   </Select>
                 }
               >
-                {(s.skipped.length > 0 || s.released_to) && (
+                {(s.skipped.length > 0 || s.released_to || (s.explained ?? 0) > 0) && (
                   <div className="vc-pacing-student__more">
                     {s.skipped.length > 0 && (
                       <span><FastForward aria-hidden="true" />{t("pacingSkipped", { labels: s.skipped.join(", ") })}</span>
@@ -822,6 +822,9 @@ function Students({ exerciseId, course, courses, total, steps, onChange, live, h
                     {s.released_to ? (
                       <span><LockOpen aria-hidden="true" />{t("pacingOpenForThem", { label: label(s.released_to) })}</span>
                     ) : null}
+                    {(s.explained ?? 0) > 0 && (
+                      <span title={t("pacingExplainedTitle")}><Lightbulb aria-hidden="true" />{t("pacingExplained", { n: s.explained ?? 0 })}</span>
+                    )}
                   </div>
                 )}
                 {s.flags.map((f) => (

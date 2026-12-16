@@ -1,12 +1,12 @@
 import "../styles/review.css";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import {
-  BookCheck, BookOpen, CircleHelp, Inbox, Languages, ListChecks, MapPin, Megaphone, MessagesSquare, PenLine, RefreshCw,
+  BookCheck, BookOpen, CircleHelp, KeyRound, Inbox, Languages, ListChecks, MapPin, Megaphone, MessagesSquare, PenLine, RefreshCw,
   RotateCcw, Send, Sparkles, Trash2,
 } from "lucide-react";
 import { api } from "../api";
 import type {
-  AnswerLevel, AnswerSlot, BankMatch, Lang, NotificationItem, PendingReview, RegenModel, ReviewAnswer,
+  AnswerLevel, AnswerSlot, BankMatch, DraftLevel, ExactAnswer, Lang, NotificationItem, PendingReview, RegenModel, ReviewAnswer,
   ReviewChatEntry, ReviewConfig, ReviewStepStatus, SelectResult, TranslateTo,
 } from "../types";
 import { useLang, type StringKey } from "../i18n";
@@ -19,13 +19,19 @@ import { SolutionView } from "./ExerciseFormModal";
 import { AnsweredRecently } from "./AnsweredRecently";
 
 const LEVELS: AnswerLevel[] = ["nudge", "normal", "more", "direct"];
-
-/** What each level gives the student: the legend, and the tooltip of every level's label. */
-const LEVEL_HELP: Record<AnswerLevel, StringKey> = {
-  nudge: "reviewLevelHelpNudge", normal: "reviewLevelHelpNormal", more: "reviewLevelHelpMore", direct: "reviewLevelHelpDirect",
+/** Every answer that can be drafted for a question; the settings say which are, and the card offers the rest. */
+const DRAFTS: AnswerSlot[] = [...LEVELS, "full", "best"];
+const EXACT_LABEL: Record<ExactAnswer["kind"], StringKey> = {
+  question: "reviewExactQuestion", solution: "reviewExactSolution", result: "reviewExactResult",
 };
 
-type Chosen = AnswerSlot | "bank" | "own";
+/** What each level gives the student: the legend, and the tooltip of every level's label. */
+const LEVEL_HELP: Record<DraftLevel, StringKey> = {
+  nudge: "reviewLevelHelpNudge", normal: "reviewLevelHelpNormal", more: "reviewLevelHelpMore", direct: "reviewLevelHelpDirect",
+  full: "reviewLevelHelpFull",
+};
+
+type Chosen = AnswerSlot | "bank" | "own" | "exact";
 
 /** A language code's name in the dashboard's language ("ar" -> "Arabic" / "ערבית"). */
 function langName(code: string | null, ui: Lang): string {
@@ -108,8 +114,10 @@ export function entryLabel(e: Pick<ReviewChatEntry, "author" | "kind">): StringK
   }
 }
 
-/** How much of the answer a level gives away: one to four filled dots (the label beside it says it in words). */
-function Pips({ level }: { level: AnswerLevel }) {
+/** How much of the answer a level gives away: one to four filled dots (the label beside it says it in words).
+ *  The full answer has a key instead: it isn't help any more. */
+function Pips({ level }: { level: DraftLevel }) {
+  if (level === "full") return <KeyRound className="vc-review-key" aria-hidden="true" />;
   const n = LEVELS.indexOf(level) + 1;
   return (
     <span className="vc-review-pips" aria-hidden="true">
@@ -141,7 +149,7 @@ interface RowSpec {
   k: string;
   chosen: Chosen;
   l: Lang;
-  tone: "bank" | "level" | "best" | "own";
+  tone: "bank" | "level" | "best" | "exact" | "own";
   label: ReactNode;
   /** The label in words, for the text box's name. */
   name: string;
@@ -153,6 +161,8 @@ interface RowSpec {
   original: string;
   placeholder?: string;
   level?: AnswerLevel;
+  /** Which of the package's own answers (chosen "exact"). */
+  exact?: ExactAnswer;
 }
 
 /** The desk: everything that waits for the lecturer in the followed exercise,
@@ -204,6 +214,8 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
   const [cardLang, setCardLang] = useState<Record<number, Lang>>({});
   // Per-card level shown in the question-bank row.
   const [bankLevel, setBankLevel] = useState<Record<number, AnswerLevel>>({});
+  // Which of the package's own answers is open on the card (none at first: it is the answer itself).
+  const [exactOpen, setExactOpen] = useState<Record<number, ExactAnswer["kind"] | null>>({});
   // Per-card "save to the question bank" (default from the settings).
   const [saveBank, setSaveBank] = useState<Record<number, boolean>>({});
   // Deleting: tell the student (per card; default yes unless it looks sent by mistake).
@@ -360,13 +372,14 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
   };
 
   const pick = async (r: PendingReview, rowKey: string, chosen: Chosen, l: Lang, text: string, toClass = false,
-                      level?: AnswerLevel) => {
+                      level?: AnswerLevel, exact?: ExactAnswer) => {
     markBusy(r.id, toClass ? `${rowKey}:all` : rowKey);
     try {
       const res = await api.selectReview(r.id, chosen, l, text, {
         save_to_bank: saveBank[r.id] ?? cfg?.save_to_bank ?? true,
         send_to_class: toClass,
         ...(level ? { level } : {}),
+        ...(exact ? { exact_kind: exact.kind } : {}),
       });
       settle(r.id);
       report(r, res);
@@ -379,7 +392,7 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
   };
 
   const askAll = async (r: PendingReview, rowKey: string, chosen: Chosen, l: Lang, text: string,
-                        level?: AnswerLevel) => {
+                        level?: AnswerLevel, exact?: ExactAnswer) => {
     markBusy(r.id, `${rowKey}:all`);
     let count: number | null = null;
     try {
@@ -392,7 +405,7 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
     const body = count === null ? t("reviewSendAllUnknown")
       : count > 0 ? t("reviewSendAllConfirm", { n: count }) : t("reviewSendAllNone");
     if (!(await confirm({ title: t("reviewSendAllTitle"), body, confirmLabel: t("reviewSendAll") }))) return;
-    await pick(r, rowKey, chosen, l, text, true, level);
+    await pick(r, rowKey, chosen, l, text, true, level, exact);
   };
 
   const redo = async (r: PendingReview, m?: RegenModel, slots?: AnswerSlot[]) => {
@@ -435,12 +448,13 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
         />
         <div className="vc-review-row__actions">
           <Button size="sm" variant="brand-soft" icon={<Send />} busy={doing === row.k} disabled={!!doing || empty}
-                  onClick={() => pick(r, row.k, row.chosen, row.l, value, false, row.level)}>
+                  onClick={() => pick(r, row.k, row.chosen, row.l, value, false, row.level, row.exact)}>
             {doing === row.k ? t("sending") : t("send")}
           </Button>
-          <Button size="sm" icon={<Megaphone />} busy={doing === `${row.k}:all`} disabled={!!doing || empty}
-                  title={t("reviewSendAllTitle")}
-                  onClick={() => askAll(r, row.k, row.chosen, row.l, value, row.level)}>
+          <Button size="sm" icon={<Megaphone />} busy={doing === `${row.k}:all`}
+                  disabled={!!doing || empty || row.exact?.personal}
+                  title={t(row.exact?.personal ? "reviewExactPersonal" : "reviewSendAllTitle")}
+                  onClick={() => askAll(r, row.k, row.chosen, row.l, value, row.level, row.exact)}>
             {t("reviewSendAll")}
           </Button>
         </div>
@@ -461,6 +475,12 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
     const tell = notify[r.id] ?? !r.looks_like_noise;
     const save = saveBank[r.id] ?? cfg?.save_to_bank ?? true;
     const status = r.step ? STEP_STATUS[r.step.status] : null;
+    const exactList = r.exact ?? [];
+    const exact = exactList.find((x) => x.kind === exactOpen[r.id]) ?? null;
+    // The answers that can be drafted and aren't on the card: one click each, for this question only.
+    const onCard = new Set([...r.answers, ...r.drafting].map((a) => a.slot));
+    const offer = DRAFTS.filter((s) => !onCard.has(s) && (s !== "best" || cfg?.best_answer.available));
+    const slotName = (s: AnswerSlot) => (s === "best" ? cfg?.best_answer.label ?? "Opus" : t(s));
 
     return (
       <article key={r.id} className="vc-review-card" data-notify-key={`question:${r.id}`} aria-label={`${r.username}: ${plain(r.question).slice(0, 80)}`}>
@@ -662,6 +682,42 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
             <div className="u-muted u-sm">{t("reviewNoAnswersYet")}</div>
           )}
 
+          {offer.length > 0 && (
+            <div className="vc-review-more">
+              <span className="vc-review-more__label">{t("reviewDraftAlso")}</span>
+              {offer.map((s) => (
+                <Button key={s} size="sm" variant="quiet" icon={s === "best" ? <Sparkles /> : <Pips level={s} />}
+                        busy={doing === `retry:${s}`} disabled={!!doing}
+                        title={s === "best" ? t("reviewLevelHelpBest") : t(LEVEL_HELP[s])}
+                        onClick={() => redo(r, undefined, [s])}>
+                  {slotName(s)}
+                </Button>
+              ))}
+            </div>
+          )}
+
+          {/* The answer itself, as the exercise has it: no model call. Folded until asked for. */}
+          {exactList.length > 0 && (
+            <div className="vc-review-more">
+              <span className="vc-review-more__label">{t("reviewExact")}</span>
+              <div className="vc-segmented" role="group" aria-label={t("reviewExact")}>
+                {exactList.map((x) => (
+                  <button key={x.kind} type="button" aria-pressed={exact?.kind === x.kind} title={x.question || undefined}
+                          onClick={() => setExactOpen((m) => ({ ...m, [r.id]: exact?.kind === x.kind ? null : x.kind }))}>
+                    {t(EXACT_LABEL[x.kind])}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {exact && answerRow(r, {
+            k: `${r.id}:exact.${exact.kind}:${l}`, chosen: "exact", l, tone: "exact", exact,
+            label: <><KeyRound className="vc-review-key" aria-hidden="true" /> {t(EXACT_LABEL[exact.kind])}</>,
+            name: t(EXACT_LABEL[exact.kind]), help: t("reviewExactHelp"),
+            meta: <span className="vc-review-row__meta">{t("reviewExactHelp")}</span>,
+            original: exact.text,
+          })}
+
           {/* The teacher's own text, always possible. */}
           {answerRow(r, {
             k: editKey(r.id, "own", l), chosen: "own", l, tone: "own",
@@ -762,6 +818,17 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
                 <option value="off">{t("reviewTranslateOff")}</option>
               </Select>
             </label>
+            <fieldset className="vc-review-options__slots">
+              <legend>{t("reviewSlots", { n: cfg.slots.length })}</legend>
+              {DRAFTS.filter((s) => s !== "best").map((s) => (
+                <span key={s} title={t(LEVEL_HELP[s as DraftLevel])}>
+                  <Check checked={cfg.slots.includes(s)}
+                         onChange={(v) => changeConfig({ slots: DRAFTS.filter((x) => (x === s ? v : cfg.slots.includes(x))) })}>
+                    {t(s as DraftLevel)}
+                  </Check>
+                </span>
+              ))}
+            </fieldset>
             {best && (best.available ? (
               <span className="vc-review-options__item">
                 <Check checked={best.enabled} onChange={(v) => changeConfig({ best_answer: v })}>
@@ -837,7 +904,7 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
                   <details className="vc-review-legend">
                     <summary>{t("reviewLegendTitle")}</summary>
                     <ul className="vc-review-legend__list">
-                      {LEVELS.map((k) => (
+                      {[...LEVELS, "full" as const].map((k) => (
                         <li key={k}>
                           <Pips level={k} />
                           <span className="vc-review-legend__name">{t(k)}</span>

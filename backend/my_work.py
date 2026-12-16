@@ -78,6 +78,12 @@ def _md(text: str, typed: bool = False) -> str:
     return _BLOCKS.sub(r'<\1 dir="auto">', md.render(text or ""))
 
 
+def markdown_html(text: str) -> str:
+    """Markdown as HTML, each block in its own direction; raw HTML is shown, never run.
+    Also for the sheet beside the chat (routes/explain.py)."""
+    return _md(text)
+
+
 def _pre(text: str) -> str:
     return f'<pre class="output">{html.escape(text or "")}</pre>'
 

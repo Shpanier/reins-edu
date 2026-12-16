@@ -77,9 +77,11 @@ def client():
             c.execute("INSERT OR IGNORE INTO users (username, login_code, role) VALUES ('Rev Teacher', 'REV-T', 'teacher')")
             c.execute("INSERT INTO system_settings(key, value) VALUES('review_mode', 'on') "
                       "ON CONFLICT(key) DO UPDATE SET value = 'on'")
+        # These tests are about the queue with every answer drafted; the default three: test_answer_options.py.
+        review_mod.set_slots(["nudge", "normal", "more", "direct", "best"])
         yield tc
         with db.conn() as c:
-            c.execute("DELETE FROM system_settings WHERE key = 'review_mode'")
+            c.execute("DELETE FROM system_settings WHERE key IN ('review_mode', 'review_slots')")
 
 
 _n = iter(range(1, 1000))

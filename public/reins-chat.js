@@ -41,6 +41,8 @@
   const IN_MESSAGES = [
     '[role="article"]', "li", "ul", "ol", "h1", "h2", "h3", "h4", "blockquote", "table",
   ].map((s) => ".message-content " + s).join(", ");
+  const IN_SHEET = ["p", "li", "ul", "ol", "h1", "h2", "h3", "h4", "blockquote", "td", "th", "table", "summary"]
+    .map((s) => ".reins-sheet__body " + s).join(", ");
   // Chainlit's own labels (sign-in page, buttons, dialogs, the exercise menu,
   // the line under the input): right to left only when they are in Hebrew.
   const LABELS = 'h1, h2, label, button, [role="option"], [role="dialog"] p, [role="alertdialog"] p, ' +
@@ -453,12 +455,19 @@
   // (reins-chat.css), with the thick edge on the side its language starts. Never
   // the student's own message, whatever it starts with.
   const ANSWER = /^💬\s*(תשובה|Answer)/;
+  // "Explain simply" (student_app/app.py, _explain): the same card in the action colour.
+  const EXPLAINED = /^💡\s*(הסבר פשוט|Explained simply)/;
+  // A choice to make now (chat_texts.py: sending_answer, answer_add): its buttons stand out.
+  const CHOICE = /^(✍️\s*(התשובה נשלחת בעוד|Your answer is sent in)|👍)/;
   const markAnswer = (box) => {
     const first = box.querySelector('[role="article"]');
     const text = first ? (first.textContent || "").trim() : "";
-    const yes = ANSWER.test(text) && !box.closest("div.bg-accent.rounded-3xl");
+    const explained = EXPLAINED.test(text);
+    const yes = (ANSWER.test(text) || explained) && !box.closest("div.bg-accent.rounded-3xl");
     box.classList.toggle("reins-answer", yes);
     box.classList.toggle("reins-answer--ltr", yes && !HE.test(text));
+    box.classList.toggle("reins-answer--explained", yes && explained);
+    box.classList.toggle("reins-choice", CHOICE.test(text));
     if (yes) first.classList.add("reins-answer__label");
   };
 
@@ -573,12 +582,118 @@
     if (head && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleSection(head); }
   });
 
+  // The sheet beside the chat (backend/switches.py, sheet_panel): the opening message,
+  // e.g. an exam's formula sheet, in a panel that stays open while the student works, so
+  // nobody scrolls up for a command. The chat's server hands over its HTML (made from
+  // the lab's own text, with raw HTML shown and never run: backend/my_work.py); an
+  // empty one takes the panel away. Each heading is a part that opens, and the box on
+  // top finds a word and opens the parts that have it. On a wide window the chat moves
+  // aside; on a phone the panel covers it until it is closed.
+  const SHEET_TEXT = {
+    he: { open: "דף המידע", title: "לפתוח את דף המידע של התרגיל לצד הצ'אט", find: "חיפוש בדף",
+          none: "לא נמצא בדף.", close: "סגירה", start: "כללי" },
+    en: { open: "Info sheet", title: "Open the exercise's sheet beside the chat", find: "Search the sheet",
+          none: "Not found in the sheet.", close: "Close", start: "General" },
+  };
+  let sheet = null; // {html, title, lang}
+  const sheetOpen = () => document.body.classList.contains("reins-sheet-open");
+  const showSheet = (yes) => {
+    document.body.classList.toggle("reins-sheet-open", yes);
+    const b = document.querySelector(".reins-sheet-btn");
+    if (b) b.setAttribute("aria-expanded", String(yes));
+    const p = document.querySelector(".reins-sheet");
+    if (p) p.hidden = !yes;
+    if (!yes && b) b.focus();
+  };
+  // The text as parts, one per heading of the highest level that appears at least twice.
+  const sheetParts = (html, T) => {
+    const box = document.createElement("div");
+    box.innerHTML = html;
+    const level = ["H1", "H2", "H3", "H4"].find((h) => [...box.children].filter((c) => c.tagName === h).length > 1);
+    if (!level) return { parts: [], whole: box };
+    const parts = [];
+    let cur = null;
+    for (const node of [...box.childNodes]) {
+      if (node.tagName === level) {
+        cur = el("details", {}, [el("summary", { text: node.textContent })]);
+        parts.push(cur);
+        continue;
+      }
+      if (!cur) {
+        if (!(node.textContent || "").trim()) continue;
+        cur = el("details", { open: "" }, [el("summary", { text: T.start })]);
+        parts.push(cur);
+      }
+      cur.appendChild(node);
+    }
+    return { parts, whole: null };
+  };
+  const buildSheet = () => {
+    const was = sheetOpen();
+    document.querySelectorAll(".reins-sheet").forEach((x) => x.remove());
+    if (!sheet) { document.body.classList.remove("reins-sheet-open"); return; }
+    const T = SHEET_TEXT[sheet.lang === "he" ? "he" : "en"];
+    const { parts, whole } = sheetParts(sheet.html, T);
+    const body = el("div", { class: "reins-sheet__body" }, whole ? [whole] : parts);
+    const none = el("p", { class: "reins-sheet__none", text: T.none, hidden: "" });
+    const find = el("input", {
+      type: "search", class: "reins-sheet__find", placeholder: T.find, "aria-label": T.find,
+      oninput: () => {
+        const q = find.value.trim().toLowerCase();
+        let shown = 0;
+        for (const p of parts) {
+          const hit = !q || (p.textContent || "").toLowerCase().includes(q);
+          p.hidden = !hit;
+          if (hit) shown += 1;
+          if (q) p.open = hit;
+        }
+        none.hidden = !q || shown > 0;
+      },
+    });
+    const panel = el("aside", { class: "reins-sheet", "aria-label": T.open, dir: sheet.lang === "he" ? "rtl" : "ltr" }, [
+      el("div", { class: "reins-sheet__head" }, [
+        el("strong", { text: T.open }),
+        el("button", { type: "button", class: "reins-sheet__close", "aria-label": T.close, title: T.close, text: "✕",
+                       onclick: () => showSheet(false) }),
+      ]),
+      parts.length ? find : null, none, body,
+    ]);
+    document.body.appendChild(panel);
+    showSheet(was);
+  };
+  const addSheetButton = () => {
+    const old = document.querySelector(".reins-sheet-btn");
+    const toggle = document.querySelector("#header #theme-toggle");
+    if (!sheet || !toggle) { if (old) old.remove(); return; }
+    if (old) return;
+    const T = SHEET_TEXT[sheet.lang === "he" ? "he" : "en"];
+    const before = toggle.parentElement.querySelector(".reins-college, .reins-lang") || toggle;
+    before.insertAdjacentElement("beforebegin", el("button", {
+      type: "button", class: "reins-sheet-btn", title: T.title, "aria-expanded": String(sheetOpen()),
+      text: "📖 " + T.open, onclick: () => showSheet(!sheetOpen()),
+    }));
+  };
+  window.addEventListener("message", (e) => {
+    if (e.source !== window || e.origin !== location.origin) return;
+    const d = e.data;
+    if (!d || d.reins !== "sheet" || typeof d.html !== "string") return;
+    sheet = d.html.trim() ? { html: d.html, title: String(d.title || ""), lang: d.lang } : null;
+    document.querySelectorAll(".reins-sheet-btn").forEach((x) => x.remove());
+    buildSheet();
+    addSheetButton();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && sheetOpen() && e.target instanceof Element && e.target.closest(".reins-sheet")) showSheet(false);
+  });
+
   const scan = () => {
     addAcronym();
     addSignin();
     addLangSwitch();
     addCollege();
+    addSheetButton();
     document.querySelectorAll(IN_MESSAGES).forEach(mark);
+    document.querySelectorAll(IN_SHEET).forEach(mark);
     document.querySelectorAll(".message-content").forEach(markAnswer);
     layOut();
     document.querySelectorAll(LABELS).forEach(markLabel);

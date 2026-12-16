@@ -58,3 +58,13 @@ def opens_like_question(text: str) -> bool:
     lines = [ln for ln in (text or "").splitlines() if ln.strip()]
     return bool(lines) and (looks_like_question(lines[0])
                             or (len(lines) <= 3 and looks_like_question("\n".join(lines))))
+
+
+_CODE_SPAN = re.compile(r"```.*?```|`[^`]*`", re.S)
+
+
+def question_parts(body: str) -> int:
+    """How many things a question asks: its question marks outside code. 0 for one
+    thing (there is nothing to point out)."""
+    n = len(_QUESTION_MARK.findall(_CODE_SPAN.sub(" ", body or "")))
+    return n if n >= 2 else 0

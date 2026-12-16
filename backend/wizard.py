@@ -735,6 +735,8 @@ def system_prompt(o: Options) -> str:
     quiz = (
         "- quiz: after the important steps only (about one step in three), one short question that "
         "shows whether the student understood what they just did, with a model answer for the grader. "
+        "Ask one thing, and say in the question what a full answer needs (\"say what changed and why\"); "
+        "the model answer holds only what the question asks for. "
         "Set always to true only for a question like \"what does the code you just pasted do?\"; any "
         "other question waits for the lecturer's approval in the dashboard (always: false). Other steps "
         "have an empty quiz."

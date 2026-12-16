@@ -43,6 +43,18 @@ class Grade(BaseModel):
     why: str = Field(description="One short line explaining the score")
 
 
+class FairGrade(BaseModel):
+    """A grade judged by what the question asks (backend/switches.py, fair_grading)."""
+    asked: list[str] = Field(description="The parts the question explicitly asks for, in its own words")
+    score: int = Field(description="0 = wrong/missing, 1 = some asked part is missing or wrong, 2 = every "
+                                   "asked part is right in substance", ge=0, le=2)
+    why: str = Field(description="One short line explaining the score, about the asked parts only")
+    missing: str = Field(
+        default="",
+        description="When the score is 1: which asked part has no right answer yet, named in the question's "
+                    "own words, without saying what the answer is. Empty otherwise.")
+
+
 class GradeRecommendation(BaseModel):
     """The LLM's judgment of how *wisely* the student used the tutor.
 

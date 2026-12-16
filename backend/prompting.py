@@ -4,7 +4,8 @@ student's environment. Shared by /api/ask and the teacher's "regenerate"
 buttons, so a regenerated answer sees exactly what the first one saw."""
 from typing import Any
 
-from backend import environment, exam, exercises, open_questions, pacing, steps
+from backend import environment, exam, exercises, open_questions, pacing, steps, switches
+from backend.agents import memory
 from backend.prompts import student_system_prompt
 
 
@@ -29,4 +30,12 @@ def system_prompt_for(session: dict[str, Any], plain: bool = False) -> str:
     open_q = open_questions.tutor_block(session["id"])
     if open_q:
         prompt += "\n\n" + open_q
+    # What the lecturer's switches ask of the tutor (backend/switches.py).
+    if switches.on("notice_tries", ex):
+        tried = memory.tries_block(session["id"], ex)
+        if tried:
+            prompt += "\n\n" + tried
+    rules = switches.tutor_rules(ex)
+    if rules:
+        prompt += "\n\n" + rules
     return prompt

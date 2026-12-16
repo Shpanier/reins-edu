@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -25,6 +26,7 @@ from backend.routes import (
     broadcast as broadcast_routes,
     client_config,
     courses as course_routes,
+    explain as explain_routes,
     exercises as ex_routes,
     files,
     grade,
@@ -190,6 +192,7 @@ app.include_router(setup_routes.router, prefix="/api")
 app.include_router(notification_routes.router, prefix="/api")
 app.include_router(update_routes.router, prefix="/api")
 app.include_router(wizard_routes.router, prefix="/api")
+app.include_router(explain_routes.router, prefix="/api")
 
 
 @app.get("/healthz")
@@ -213,6 +216,20 @@ if _CHAT_PATH:
     _PUBLIC = Path(__file__).resolve().parent.parent / "public"
     if _PUBLIC.is_dir():
         app.mount("/public", StaticFiles(directory=_PUBLIC), name="chat-public")
+
+    def _with_version(address: str) -> str:
+        """The chat's own style or script file with its version in the address: a browser
+        keeps the old file for hours otherwise, and shows the chat with last week's look."""
+        path = _PUBLIC / Path(address.split("?")[0]).name
+        if not address.startswith("/public/") or not path.is_file():
+            return address
+        return f"{address.split('?')[0]}?v={hashlib.sha256(path.read_bytes()).hexdigest()[:12]}"
+
+    from chainlit.config import config as _chat_config
+
+    for _key in ("custom_css", "custom_js"):
+        if getattr(_chat_config.ui, _key, None):
+            setattr(_chat_config.ui, _key, _with_version(getattr(_chat_config.ui, _key)))
 
 
 # The lecturer's dashboard at "/". Registered last, so every address above

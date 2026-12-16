@@ -15,6 +15,7 @@ import type {
   Attendance,
   Meeting,
   Course,
+  ExactAnswer,
   ExerciseSummary,
   FullExercise,
   GradeRecommendation,
@@ -33,6 +34,8 @@ import type {
   RegenModel,
   ReviewConfig,
   SelectResult,
+  SwitchesView,
+  SwitchId,
   TranslateTo,
   TranscriptResponse,
   RosterResult,
@@ -435,13 +438,18 @@ export const api = {
   pendingReviews: () => j<PendingReview[]>("/api/reviews/pending"),
   reviewConfig: () => j<ReviewConfig>("/api/reviews/config"),
   setReviewConfig: (change: {
-    translate_to?: TranslateTo; best_answer?: boolean; best_level?: AnswerLevel; save_to_bank?: boolean;
+    translate_to?: TranslateTo; best_answer?: boolean; best_level?: AnswerLevel; slots?: AnswerSlot[];
+    save_to_bank?: boolean;
   }) =>
     j<ReviewConfig>("/api/reviews/config", {
       method: "POST",
       body: JSON.stringify(change),
     }),
-  /** Draft again: the four levels with a stronger model, or (no model) the failed answers. */
+  switches: () => j<SwitchesView>("/api/switches"),
+  setSwitches: (changes: Partial<Record<SwitchId, boolean>>) =>
+    j<SwitchesView>("/api/switches", { method: "POST", body: JSON.stringify({ changes }) }),
+  /** Draft again: the answers on the card with a stronger model, or (no model) the failed
+   *  ones; or `slots`: an answer the settings leave out, for this question only. */
   regenerateReview: (id: number, model?: RegenModel["key"], slots?: AnswerSlot[]) =>
     j<PendingReview>(`/api/reviews/${id}/regenerate`, {
       method: "POST",
@@ -619,10 +627,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(text === undefined ? {} : { text }),
     }),
-  /** Send an answer: a drafted one (its slot), the bank's or the teacher's own text;
-   *  optionally saved into the question bank and sent to the whole class too. */
-  selectReview: (id: number, chosen: AnswerSlot | "bank" | "own", lang: Lang, text?: string,
-                 options?: { save_to_bank?: boolean; send_to_class?: boolean; level?: AnswerLevel }) =>
+  /** Send an answer: a drafted one (its slot), the bank's, the package's own (exact) or the
+   *  teacher's own text; optionally saved into the question bank and sent to the whole class too. */
+  selectReview: (id: number, chosen: AnswerSlot | "bank" | "own" | "exact", lang: Lang, text?: string,
+                 options?: { save_to_bank?: boolean; send_to_class?: boolean; level?: AnswerLevel;
+                             exact_kind?: ExactAnswer["kind"] }) =>
     j<SelectResult>(`/api/reviews/${id}/select`, {
       method: "POST",
       body: JSON.stringify({ chosen, lang, ...(text === undefined ? {} : { text }), ...(options ?? {}) }),

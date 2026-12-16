@@ -8,9 +8,10 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from backend import (
-    answer_cache, bank, db, deps, environment, exercises, names, pacing, prompting, settings, steps, student_llm, textutil, transcript,
+    answer_cache, bank, db, deps, environment, exercises, names, open_questions, pacing, prompting, settings, steps,
+    student_llm, switches, textutil, transcript,
 )
-from backend.agents import memory
+from backend.agents import memory, triage
 from backend.routes import review as review_mod
 from backend.sanitize import sanitize
 
@@ -125,6 +126,12 @@ async def ask(req: AskRequest, request: Request, user: dict = Depends(deps.curre
         return StreamingResponse(_gen_step(req, s, ex, plain), media_type="text/plain")
 
     if review_mod.review_mode_enabled():
+        # Questions about a tool, syntax or a concept needn't wait (switches.py, quick_answers).
+        if switches.on("quick_answers", ex):
+            quick = await _quick_answer(req, s, ex, sys_prompt, msgs)
+            if quick:
+                return StreamingResponse(_stream(quick), media_type="text/plain",
+                                         headers=names.response_headers("Answer", "1"))
         return StreamingResponse(
             _gen_review(req, s, sys_prompt, msgs, plain,
                         # A client that shows the session's transcript (X-Reins-Transcript: 1,
@@ -152,7 +159,7 @@ async def ask(req: AskRequest, request: Request, user: dict = Depends(deps.curre
                 collected.append(tok)
                 yield tok
         except (httpx.HTTPStatusError, httpx.RequestError, student_llm.MissingKey) as e:
-            yield _llm_error(e, student_llm.NAME, review_mod.hebrew_for(req.message, s["exercise"]))
+            yield llm_error(e, student_llm.NAME, review_mod.hebrew_for(req.message, s["exercise"]))
         else:
             settings.note_llm(True)
         finally:
@@ -167,6 +174,55 @@ async def ask(req: AskRequest, request: Request, user: dict = Depends(deps.curre
     if student_llm.strong_available():
         headers.update(names.response_headers("Reask", student_llm.model_label(student_llm.STRONG_MODEL)))
     return StreamingResponse(gen(), media_type="text/plain", headers=headers)
+
+
+# quick_answers: the whole answer is written before any of it is shown, so one that
+# fails or takes too long goes to the lecturer instead, and the student sees no difference.
+QUICK_TIMEOUT_SECONDS = 25.0
+_QUICK_RULE = (
+    "THIS QUESTION is about a tool, syntax or a general concept, and your answer goes to the student "
+    "without the lecturer reading it first. Answer it plainly and shortly: the command, option or meaning "
+    "they asked for, and for a tool that doesn't work, the first thing to check and how to fix it. Never "
+    "the solution of the step, which option to choose in it, or whether their answer or output is right: "
+    "for that, say that they can ask and the lecturer will answer.")
+
+
+async def _quick_answer(req: "AskRequest", s, ex, sys_prompt: str, msgs: list[dict]) -> Optional[str]:
+    """The answer to a question that needn't wait for the lecturer, or None: then
+    it waits, as without the switch. Saved, and shown to the lecturer under
+    "Answered recently" (a pending_reviews row answered with slot 'auto')."""
+    cur = steps.current_step(req.session_id) if steps.steps_of(ex) else None
+    lab = steps.steps_of(ex)
+    step = str(lab[cur - 1].get("text") or "") if cur and cur <= len(lab) else ""
+    waiting = [q["body"] for q in open_questions.pending(req.session_id)] + [
+        q["body"] for q in pacing.held_quiz(req.session_id)]
+    kind = await triage.kind_of(req.message, step[:6000], waiting)
+    # While the student owes an answer to a question, a concept or syntax question may be
+    # that question in other words: only a tool that doesn't work is answered at once.
+    if kind not in triage.QUICK or (waiting and kind != "technical"):
+        return None
+
+    async def write() -> str:
+        out = []
+        async for tok in student_llm.stream_chat(f"{sys_prompt}\n\n{_QUICK_RULE}", msgs):
+            out.append(tok)
+        return "".join(out).strip()
+
+    try:
+        text = await asyncio.wait_for(write(), QUICK_TIMEOUT_SECONDS)
+    except Exception as e:
+        log.warning("quick answer failed, the question goes to the lecturer: %s (%s)", e, type(e).__name__)
+        return None
+    if not text:
+        return None
+    with db.conn() as c:
+        c.execute(
+            "INSERT INTO pending_reviews(session_id, question, variant_nudge, variant_normal, variant_more, "
+            "variant_direct, model, status, chosen_level, chosen_slot, chosen_lang, final_text, answered_at) "
+            "VALUES(?, ?, '', '', '', '', ?, 'answered', 'auto', 'auto', ?, ?, CURRENT_TIMESTAMP)",
+            (req.session_id, req.message, student_llm.MODEL, textutil.detect_lang(text), text))
+    _save_reply(req.session_id, s["mode"], text, model=student_llm.MODEL)
+    return text
 
 
 def _history(session_id: str, before_id: int | None = None) -> list[dict]:
@@ -186,7 +242,7 @@ def _history(session_id: str, before_id: int | None = None) -> list[dict]:
     return [{"role": r["role"], "content": r["body"]} for r in reversed(rows)]
 
 
-def _llm_error(e: Exception, name: str, he: bool = False) -> str:
+def llm_error(e: Exception, name: str, he: bool = False) -> str:
     """The line shown to the student when the LLM call fails. The student is
     told to turn to the lecturer; what went wrong is kept for the lecturer's
     dashboard (settings.note_llm), not shown to the student."""
@@ -256,7 +312,7 @@ def _reask(req: AskRequest, s, ex, sys_prompt: str) -> StreamingResponse:
                 yield tok
             complete = True
         except (httpx.HTTPStatusError, httpx.RequestError, student_llm.MissingKey) as e:
-            yield _llm_error(e, model, review_mod.hebrew_for(req.message, s["exercise"]))
+            yield llm_error(e, model, review_mod.hebrew_for(req.message, s["exercise"]))
         finally:
             reply = "".join(collected)
             _save_reply(req.session_id, s["mode"], reply, model=model)

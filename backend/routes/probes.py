@@ -4,7 +4,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from backend import db, deps, exam, exercises, open_questions, pacing
+from backend import db, deps, exam, exercises, open_questions, pacing, switches
 from backend.agents import grader, probe
 
 router = APIRouter()
@@ -25,6 +25,8 @@ class ProbeSendRequest(BaseModel):
 class ProbeAnswerRequest(BaseModel):
     probe_id: int
     answer: str
+    # Leave the first answer as it is, without adding what was missing (fair_grading).
+    keep_first: bool = False
 
 
 class ProbeClassifyRequest(BaseModel):
@@ -65,8 +67,8 @@ def classify(req: ProbeClassifyRequest, user: dict = Depends(deps.current_user))
 @router.post("/probes/answer")
 async def answer(req: ProbeAnswerRequest, user: dict = Depends(deps.current_user)):
     with db.conn() as c:
-        p = c.execute("SELECT session_id, body, quiz_key, status FROM probes WHERE id = ?",
-                      (req.probe_id,)).fetchone()
+        p = c.execute("SELECT session_id, body, quiz_key, status, first_answer, first_grade, first_why "
+                      "FROM probes WHERE id = ?", (req.probe_id,)).fetchone()
         if not p:
             raise HTTPException(404, "Unknown probe")
         s = c.execute(
@@ -84,11 +86,39 @@ async def answer(req: ProbeAnswerRequest, user: dict = Depends(deps.current_user
     # Auto-grading is best-effort: a transient LLM outage must never lose the
     # student's answer or 500 the request. On failure, save with no grade so the
     # teacher can grade it manually (via /probe/override) later.
-    try:
-        score, why = await grader.grade(p["body"], req.answer, variant["params"], reference)
-    except Exception:
-        log.exception("auto-grading failed for probe %s; saving ungraded", req.probe_id)
-        score, why = None, "Auto-grading is temporarily unavailable — your answer was saved."
+    fair = switches.on("fair_grading", ex)
+    is_exam = exam.enabled(ex)
+    first = p["first_answer"]
+    # The second half of an answer joins the first: the lecturer reads, and the grader grades, both.
+    text = f"{first}\n\n➕ {req.answer}" if first and not req.keep_first else (first or req.answer)
+    missing = ""
+    if first and req.keep_first:
+        score, why = p["first_grade"], p["first_why"]
+    else:
+        if not req.answer.strip():
+            raise HTTPException(422, "The answer is empty")
+        try:
+            if fair:
+                score, why, missing = await grader.grade_fair(
+                    p["body"], text, variant["params"], reference,
+                    pacing.quiz_rubric(ex, p["quiz_key"]) if p["quiz_key"] else None)
+            else:
+                score, why = await grader.grade(p["body"], text, variant["params"], reference)
+        except Exception:
+            log.exception("auto-grading failed for probe %s; saving ungraded", req.probe_id)
+            score, why = None, "Auto-grading is temporarily unavailable — your answer was saved."
+        if first and (p["first_grade"] or 0) > (score if score is not None else -1):
+            score, why = p["first_grade"], p["first_why"]  # adding to an answer never lowers its grade
+    # Partly right (fair_grading): the student may add what is missing, once, before the
+    # grade is set. Never in an exam: it would tell them the answer wasn't right.
+    if fair and not is_exam and not first and score == 1 and missing:
+        with db.conn() as c:
+            cur = c.execute("UPDATE probes SET first_answer = ?, first_grade = ?, first_why = ? "
+                            "WHERE id = ? AND status = 'pending' AND first_answer IS NULL",
+                            (req.answer, score, why, req.probe_id))
+        if cur.rowcount == 0:
+            raise HTTPException(409, "This question was answered or withdrawn meanwhile")
+        return {"auto_grade": None, "why": None, "review": False, "missing": missing}
     # A quiz answer graded too low waits for the teacher, who lets the student
     # continue or asks them to answer again (exercise.yaml quiz_review).
     review = bool(p["quiz_key"]) and pacing.needs_review(ex, score)
@@ -96,12 +126,12 @@ async def answer(req: ProbeAnswerRequest, user: dict = Depends(deps.current_user
         cur = c.execute(
             "UPDATE probes SET answer = ?, auto_grade = ?, auto_why = ?, review_status = ?, "
             "status = 'answered', answered_at = CURRENT_TIMESTAMP WHERE id = ? AND status = 'pending'",
-            (req.answer, score, why if score is not None else None, "waiting" if review else None,
+            (text, score, why if score is not None else None, "waiting" if review else None,
              req.probe_id),
         )
         if cur.rowcount == 0:
             raise HTTPException(409, "This question was answered or withdrawn meanwhile")
-    if exam.enabled(ex):
+    if is_exam:
         # An exam (backend/exam.py): the grade and the grader's reason are kept for
         # the teacher only; the student is told the answer was recorded.
         return {"auto_grade": None, "why": None, "review": False, "exam": True}

@@ -91,6 +91,67 @@ div.bg-accent.rounded-3xl:has(.message-content) .prose :not(pre) > code { backgr
 .dark .message-content.reins-answer { background: rgba(217, 154, 0, .14); }
 .dark .message-content.reins-answer .reins-answer__label { color: #f2c75c; }
 
+/* The button a message was sent with ("My question"), named in the student's bubble: Chainlit's
+   bright blue can't be read on the action colour. */
+div.bg-accent.rounded-3xl .command-span { color: inherit; opacity: .8; font-size: 14px; }
+/* Seconds to take an answer back, or an answer to complete: the choice has to be seen. */
+.message-content.reins-choice + div button {
+  border: 1px solid hsl(var(--border)); background: hsl(var(--card)); color: hsl(var(--foreground)); margin-inline-end: 6px;
+}
+.message-content.reins-choice + div button:hover { background: hsl(var(--accent)); }
+
+/* "Explain simply": the same card in the action colour, so it isn't taken for the lecturer's answer. */
+.message-content.reins-answer.reins-answer--explained { background: hsl(var(--primary) / .07); border-color: hsl(var(--primary)); }
+.message-content.reins-answer.reins-answer--explained .reins-answer__label { color: hsl(var(--primary)); }
+
+/* The sheet beside the chat (reins-chat.js, buildSheet). */
+.reins-sheet-btn {
+  flex: none; height: 32px; margin-inline: 4px; padding: 0 12px; border: 1px solid #4a535c; border-radius: 8px;
+  background: none; color: #eef0f2; font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer;
+}
+#header .reins-sheet-btn[aria-expanded="true"] { background: #eef0f2; color: #1d2227; }
+.reins-sheet-btn:focus-visible { outline: 2px solid #f2b705; outline-offset: 1px; }
+.reins-sheet {
+  position: fixed; z-index: 45; top: 60px; bottom: 0; right: 0; width: var(--reins-sheet-w, 400px);
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; overflow: hidden;
+  border-left: 1px solid hsl(var(--border)); background: hsl(var(--card)); color: hsl(var(--foreground));
+}
+.reins-sheet[hidden], .reins-sheet [hidden] { display: none; }
+.reins-sheet__head { display: flex; align-items: center; justify-content: space-between; font-size: 17px; }
+.reins-sheet__close {
+  width: 36px; height: 36px; border: 0; border-radius: 8px; background: none; color: inherit; font-size: 16px; cursor: pointer;
+}
+.reins-sheet__close:hover { background: hsl(var(--accent)); }
+.reins-sheet__find {
+  height: 38px; padding: 0 12px; border: 1px solid hsl(var(--input)); border-radius: 8px;
+  background: hsl(var(--background)); color: inherit; font: inherit; font-size: 15px;
+}
+.reins-sheet__none { margin: 0; color: hsl(var(--muted-foreground)); font-size: 15px; }
+.reins-sheet__body { flex: 1; overflow-y: auto; overflow-wrap: anywhere; font-size: 15px; line-height: 1.5; }
+.reins-sheet__body [dir] { text-align: start; }
+.reins-sheet__body details { border-top: 1px solid hsl(var(--border)); padding: 2px 0; }
+.reins-sheet__body summary { padding: 8px 2px; font-weight: 700; cursor: pointer; }
+.reins-sheet__body p { margin: 6px 0; }
+.reins-sheet__body ul, .reins-sheet__body ol { margin: 6px 0; padding-inline-start: 22px; list-style: revert; }
+.reins-sheet__body h2, .reins-sheet__body h3, .reins-sheet__body h4 { margin: 12px 0 4px; font-size: 16px; font-weight: 700; }
+.reins-sheet__body code, .reins-sheet__body pre { direction: ltr; unicode-bidi: isolate; font-size: 13.5px; }
+.reins-sheet__body :not(pre) > code { padding: 1px 4px; border-radius: 4px; background: hsl(var(--accent)); }
+.reins-sheet__body pre {
+  margin: 6px 0; padding: 8px 10px; overflow-x: auto; border-radius: 8px; background: hsl(var(--accent));
+  text-align: left; overflow-wrap: normal;
+}
+.reins-sheet__body table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 6px 0; }
+.reins-sheet__body td, .reins-sheet__body th { padding: 5px 8px; border: 1px solid hsl(var(--border)); vertical-align: top; }
+/* Wide windows: the chat moves aside, so both can be read and the box typed in. */
+@media (min-width: 1000px) {
+  .reins-sheet-open #root { width: calc(100vw - var(--reins-sheet-w, 400px)); }
+  .reins-sheet-open #root > * { max-width: 100%; }
+  .reins-sheet-open .reins-fold-all[dir="ltr"] { margin-inline-end: var(--reins-sheet-w, 400px); }
+  .reins-sheet { top: 0; z-index: 60; }
+}
+@media (max-width: 999px) { .reins-sheet { width: min(100vw, 460px); box-shadow: -8px 0 24px rgba(0, 0, 0, .18); } }
+@media (max-width: 560px) { .reins-sheet { width: 100vw; border-left: 0; } .reins-sheet-btn { padding: 0 8px; font-size: 13px; } }
+
 /* Parts that fold away (reins-chat.js, layOut): a step's message and what came
    after it, or the opening message. The step's heading is the bar; folded, only
    the bar stays, with a note of what is hidden. "Collapse all / Expand all" float

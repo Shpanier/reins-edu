@@ -113,27 +113,37 @@ send. A step or a quiz answer in the list opens where it is decided, under
    each cut to two lines (click one to see it whole), with a *Full chat*
    button that opens the whole chat. An exercise that keeps no transcript
    shows the model turns instead (`backend/whereabouts.py`).
-2. The backend drafts **five answers**, one model call each, all at the same
-   time, each in English and Hebrew:
+2. The backend drafts **the answers you chose** (three at first), one model call
+   each, all at the same time, each in English and Hebrew. *Review settings*,
+   at the top of the desk, says which; fewer answers cost fewer tokens:
    - **Nudge** — one Socratic line, no answer
    - **Normal** — guidance plus a small pointer, no full solution
    - **Normal + more** — same, with an extra explanation or analogy
    - **Direct** — not Socratic: the plain answer to what was asked, with a
      short example (never the whole step's solution)
-   - an extra answer by the **best model** (`CLAUDE_BEST_MODEL`, Opus 5.5;
-     direct by default, the level is a setting of the queue, and it can be
-     switched off)
+   - **Full answer** — everything, code included, for when you decide that the
+     student should simply get it
+   - an answer by the **best model** (`CLAUDE_BEST_MODEL`, Opus 5.5; direct by
+     default, the level is a setting of the queue)
 
-   The four are written by the default model (`CLAUDE_MODEL`, Haiku). Each
+   At first these are the nudge, *normal + more* and the best model's answer
+   (without a key for it, the direct one). *Also prepare* on a question drafts
+   any of the others for that question only. All but the last are written by
+   the default model (`CLAUDE_MODEL`, Haiku). Each
    answer appears in the queue **the moment its model is done with it**, as a
    full-width row, the first that finished on top (the nudge is usually
    first), with the model's name and how long it took; a line under the rows
    says which are still being written. An answer whose draft failed says so
    with a *try again* button; **Redo with Sonnet 5.5 / Opus 5.5** drafts the
-   four levels again with a stronger model (`CLAUDE_STRONG_MODEL`,
+   answers on the card again with a stronger model (`CLAUDE_STRONG_MODEL`,
    `CLAUDE_BEST_MODEL`). When the question is close to one in the exercise's
    **question bank**, the bank's ready answer is shown first; and there is
    always a row for the instructor's **own answer**.
+   **Send the answer itself** offers what the exercise already has for the
+   step, with no model call: the model answer of the question the student was
+   asked, the step's solution, or its correct result. An answer sent this way,
+   and a full answer, is flagged on the student's card as an answer they were
+   given, and is never saved to the question bank.
 3. The instructor sends one row (edited or not). It is stored, then streamed
    to the student, so a dropped connection doesn't lose it. Two boxes go with
    every send:
@@ -162,10 +172,10 @@ send. A step or a quiz answer in the list opens where it is decided, under
 
 API: `GET /api/reviews/pending` (each item carries `answers`, finished in
 the order they finished, and `drafting`), `POST /api/reviews/{id}/select`
-(`{"chosen": nudge|normal|more|direct|best|bank|own, "lang", "text",
-"save_to_bank", "send_to_class", "level"}`), `POST /api/reviews/{id}/regenerate`
-(`{"model": strong|best}` for the four levels, or `{}` / `{"slots": [...]}`
-for the failed ones), `GET/POST /api/reviews/config` (`best_answer`,
+(`{"chosen": nudge|normal|more|direct|full|best|bank|own|exact, "lang", "text",
+"save_to_bank", "send_to_class", "level", "exact_kind"}`), `POST /api/reviews/{id}/regenerate`
+(`{"model": strong|best}` for the answers on the card, `{}` for the failed
+ones, or `{"slots": [...]}`), `GET/POST /api/reviews/config` (`slots`, `best_answer`,
 `best_level`, `save_to_bank`, `translate_to`), `POST /api/broadcast`
 (`{"exercise_id", "text", "course_id"}`: a free note to the class) and
 `GET /api/broadcast/recipients` (`exclude_session`: not counting the asker),
@@ -200,11 +210,42 @@ with* keeps the translation. Stored on `pending_reviews.question_lang`,
 (`GET/POST /api/reviews/config`, `{"translate_to": "he" | "en" | "off"}`).
 
 Use this in high-stakes labs, during summative assessment, or when a
-particular student needs heavily-scaffolded support. The model **never**
-returns a full working solution at any level — that constraint is enforced
-in the tutor agent (`backend/agents/tutor.py`). The drafts are grounded in the
+particular student needs heavily-scaffolded support. At every help level the
+model is told **never** to return a full working solution
+(`backend/agents/tutor.py`); only the *Full answer*, which you have to choose
+and send yourself, may hold one. The drafts are grounded in the
 student's actual conversation (threaded in as memory), so they answer *this*
 student rather than repeating boilerplate.
+
+## What students get: switches to try with and without
+
+*Settings → What students get* has nine changes that came out of a survey of
+students. Each can be turned on and off at any time, so you can teach with it
+and without it and compare. All are off at first. A change reaches open chats
+within about 20 seconds, and each one is logged with its time (table
+`switch_log`), so you can tell later what a class had on a given day.
+
+| Switch | What it does |
+|---|---|
+| **Fair grading** | An answer to a question after a step is graded by what the question asks and by its `rubric`, not by every detail of the model answer. A partly right answer can be completed once: the chat names the part that is missing, in the question's own words, and grades both messages together. Adding never lowers the grade. |
+| **Short answers** | The tutor answers in about 70 words, with an *Explain more* button. Also for the answers drafted for you. |
+| **"Explain simply" button** | Explains a term or a command at once, without waiting for you. What was asked and answered is not kept: you see only how often it was used. It doesn't answer the step or an open question. Off in exams. |
+| **Info sheet beside the chat** | The exercise's opening message (in an exam, the formula sheet) opens in a side panel, a part per heading, with a search box. |
+| **The tutor notices what was tried** | The tutor sees the last output that wasn't accepted and doesn't repeat a hint. The student is told what the failed check looked for: the `hint` of the check, never a bare pattern. |
+| **"My question" button, and taking an answer back** | A message sent with the button is always a question. An answer waits 6 seconds before it is sent, with a button to take it back. |
+| **Simple questions don't wait for you** | With review mode on, a broken tool or a general question about syntax or a concept is answered at once. You see it under *Answered recently*, marked as automatic. Anything about the step waits for you, and so does everything when the sorting fails. Off in exams. |
+| **Reminder after a break** | A student who comes back after an hour or more sees where they stopped and how to bring their environment back: the step's `resume`, or a general line. |
+| **Hebrew and English in one line** | English words inside a Hebrew sentence keep their place. Code is left alone, so what is copied is clean. |
+
+In exercise.yaml a step may have `resume:` (Markdown): the commands that bring
+the environment back to where the step starts. A step without one uses the
+nearest earlier step's. In teacher.yaml a quiz question may have `rubric:`, as
+text or as `{2: ..., 1: ...}`; only the grader sees it, and only with *Fair
+grading* on.
+
+API: `GET/POST /api/switches` (`{"changes": {"short_answers": true}}`),
+`GET /api/chat-switches/{session_id}`, `GET /api/sheet/{session_id}`,
+`POST /api/explain`. The code is in `backend/switches.py`.
 
 ## Notifications: nothing a student sends is missed
 
@@ -527,6 +568,7 @@ In `teacher.yaml`, per step:
     quiz:
       - q: What does the script you just pasted do?
         answer: It writes the rows of the table to rows.csv, with a header line.
+        rubric: "2: writes a file with the rows. 1: only that it writes a file."   # optional
         always: true                         # asked without the dashboard's approval
       - q: Why does wc -l print one more than the number of rows?
         answer: It counts the header line too.
@@ -835,6 +877,9 @@ lecturer's computer.
   sign-in by email, the codes go through the mail server you set; with Google
   sign-in, Google learns that the student signed in to your server, and
   REINS Edu receives only the verified email address (and keeps nothing new).
+- **"Explain simply"** (off until you turn it on) sends the term a student asks
+  about to the LLM provider and keeps neither the question nor the answer,
+  only that the button was used, on which step and when.
 - **The API key** is in `data/settings.env` on your computer, readable only by
   your user account. The dashboard never shows it again after it is saved.
 - **Teacher-only content** (expected answers, output checks, model answers to

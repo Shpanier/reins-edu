@@ -5,6 +5,13 @@ the English dashboard and the `[he]` lines on the Hebrew one. A line
 `Security: yes` in a version's section marks a security update. The release
 workflow (.github/workflows/release.yml) reads them from here.
 
+## Next version
+
+- [en] Nine changes that students asked for, each with its own switch in Settings, so you can teach with it and without it: fairer grading of understanding questions, short answers, an "Explain simply" button, the info sheet beside the chat, a tutor that notices what was tried, a "My question" button and time to take an answer back, instant answers to simple questions, a reminder after a break, and Hebrew and English in one line. All are off until you turn them on.
+- [en] You choose which answers are prepared for each question, three at first, and can send the step's solution or correct result straight from the question.
+- [he] תשעה שינויים שסטודנטים ביקשו, ולכל אחד מתג משלו בהגדרות, כך שאפשר ללמד איתו ובלעדיו: ציון הוגן יותר בשאלות הבנה, תשובות קצרות, כפתור "הסבר פשוט", דף המידע לצד הצ'אט, עוזר ששם לב למה שכבר ניסו, כפתור "שאלה שלי" וזמן לבטל תשובה, תשובה מיידית לשאלות פשוטות, תזכורת אחרי הפסקה, ועברית ואנגלית באותה שורה. הכול כבוי עד שמפעילים.
+- [he] אפשר לבחור אילו תשובות יוכנו לכל שאלה, שלוש בהתחלה, ולשלוח את הפתרון של השלב או את התוצאה הנכונה ישר מתוך השאלה.
+
 ## 1.1.0 (2026-11-29)
 
 - [en] New labs come from a wizard: upload a Word, PDF or PowerPoint file, or write a few lines about an idea, and REINS Edu builds the lab with your own Claude or Gemini key. You choose the model.
