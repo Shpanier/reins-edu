@@ -24,6 +24,7 @@ except ImportError:  # run on its own: the old way, a .env in the current folder
 # The chat's own lines, in Hebrew and English (this folder isn't a package:
 # Chainlit loads this file by its path).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from bidi import isolate as _isolate  # noqa: E402
 from chat_texts import text as _text  # noqa: E402
 
 BACKEND = os.environ.get("BACKEND_URL", "http://127.0.0.1:8010")
@@ -294,9 +295,60 @@ async def _record(*entries: dict) -> None:
         log.warning("transcript failed: %s", e)
 
 
+# --- the lecturer's switches (backend/switches.py) ------------------------------------
+# Read when the chat opens and again every SWITCHES_EVERY looks of the poller, so a
+# switch the lecturer turns on or off reaches an open chat without a reload.
+SWITCHES_EVERY = 10
+
+def _on(name: str) -> bool:
+    return bool((cl.user_session.get("switches") or {}).get(name))
+
+
+async def _load_switches() -> None:
+    """GET /api/chat-switches; on a change, the buttons under the message box and the
+    sheet beside the chat follow. What can't be read stays as it was."""
+    before = cl.user_session.get("switches")
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            r = await client.get(f"{BACKEND}/api/chat-switches/{cl.user_session.get('session_id')}", headers=_auth())
+        if r.status_code != 200:
+            return
+        now = r.json()
+    except (httpx.HTTPError, ValueError) as e:
+        log.warning("switches: %s", e)
+        return
+    if now == before:
+        return
+    cl.user_session.set("switches", now)
+    await _offer_my_work()
+    if bool(now.get("sheet_panel")) != bool((before or {}).get("sheet_panel")):
+        await _send_sheet()
+
+
+def _shown(content: str) -> str:
+    """A message as the student sees it: English inside Hebrew lines kept in its
+    place (mixed_text). What is recorded, and what the tutor gets, stays as written."""
+    return _isolate(content) if _on("mixed_text") else content
+
+
+async def _send_sheet() -> None:
+    """Hand the page the opening message as HTML, for the panel beside the chat
+    (public/reins-chat.js); nothing when the switch is off, and the panel goes."""
+    sheet = {}
+    if _on("sheet_panel"):
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                r = await client.get(f"{BACKEND}/api/sheet/{cl.user_session.get('session_id')}", headers=_auth())
+            sheet = r.json() if r.status_code == 200 else {}
+        except (httpx.HTTPError, ValueError) as e:
+            log.warning("sheet: %s", e)
+    await cl.send_window_message({"reins": "sheet", "html": sheet.get("html") or "", "title": sheet.get("title") or "",
+                                  "lang": sheet.get("lang") or ""})
+
+
 async def _say(content: str, kind: str = "text", step: int = None, actions=None, record: bool = True):
     """Show a message (and record it). Every message after login goes through here."""
-    msg = cl.Message(content=content, actions=actions or [])
+    msg = cl.Message(content=_shown(content), actions=actions or [])
     await msg.send()
     if record:
         await _record({"author": "tutor", "kind": kind, "step": step, "content": content})
@@ -401,7 +453,7 @@ async def _replay() -> list[dict]:
         if e["author"] == "student":
             await cl.Message(content=e["content"], author="student", type="user_message").send()
         else:
-            await cl.Message(content=e["content"]).send()
+            await cl.Message(content=_shown(e["content"])).send()
     await cl.Message(content=_t("resumed", title=cl.user_session.get("title") or "")).send()
     return entries
 
@@ -427,13 +479,13 @@ async def _sync_others() -> None:
         elif e["kind"] == "returned" and e.get("step"):
             # The teacher sent the step's output back: paste again from here.
             cl.user_session.set("in_review", None)
-            await cl.Message(content=e["content"], actions=[_paste_again(e["step"])]).send()
+            await cl.Message(content=_shown(e["content"]), actions=[_paste_again(e["step"])]).send()
         elif e["kind"] == "restart":
             # Back to the first step: the lab starts over, as for a new student.
             await cl.Message(content=e["content"] + "\n\n" + _t("restart_reload"),
                              actions=[_earlier_button(e["id"])]).send()
         else:
-            await cl.Message(content=e["content"]).send()
+            await cl.Message(content=_shown(e["content"])).send()
         if e["kind"] in ("reset", "restart"):
             _forget_shown()
             cl.user_session.set("reset_shown", True)
@@ -741,6 +793,7 @@ async def on_chat_start():
     # One thing at a time: the poller and the "done" button both ask questions.
     cl.user_session.set("lock", asyncio.Lock())
     await _offer_my_work()
+    await _load_switches()
 
     async with cl.user_session.get("lock"):
         history = await _replay()
@@ -756,6 +809,8 @@ async def on_chat_start():
             if st and history:
                 _resume_marks(history, st)
             cl.user_session.set("last_current", st["current"] if st else None)
+            if st and history:
+                await _resume_card(history, st)
             if cl.user_session.get("resume_button") and st and st.get("open"):
                 cl.user_session.set("resume_button", False)
                 await _send_finish_button(st["step"])
@@ -893,11 +948,20 @@ async def on_my_work(action: cl.Action):
 
 
 async def _offer_my_work() -> None:
-    """The "My work" button under the message box, once a lab is open; none in
-    an exam (a lab chosen before, in the same chat, may have left one)."""
-    commands = [] if cl.user_session.get("exam") else [{
-        "id": _t("cmd_my_work"), "icon": "download", "description": _t("cmd_my_work_tip"),
-        "button": True, "persistent": False}]
+    """The buttons under the message box, once a lab is open: "My question" and
+    "Explain simply" when the lecturer turned them on (backend/switches.py), and
+    "My work", which an exam never has (a lab chosen before, in the same chat,
+    may have left one)."""
+    def button(key: str, icon: str) -> dict:
+        return {"id": _t(key), "icon": icon, "description": _t(f"{key}_tip"), "button": True, "persistent": False}
+
+    commands = []
+    if _on("question_button"):
+        commands.append(button("cmd_question", "circle-help"))
+    if _on("explain_simply"):
+        commands.append(button("cmd_explain", "lightbulb"))
+    if not cl.user_session.get("exam"):
+        commands.append(button("cmd_my_work", "download"))
     try:
         await cl.context.emitter.set_commands(commands)
     except Exception as e:  # an older Chainlit: the button at the end of the lab still works
@@ -939,8 +1003,79 @@ async def _send_my_work() -> None:
         cl.File(name=name, content=r.content, mime="text/html", display="inline")]).send()
 
 
+# --- "Explain simply" and "My question": the buttons under the message box ---------------
+
+_EXPLAIN = {_text("cmd_explain", "he"), _text("cmd_explain", "en")}
+_QUESTION = {_text("cmd_question", "he"), _text("cmd_question", "en")}
+
+
+async def _explain(text: str) -> None:
+    """A concept in plain words, at once (POST /api/explain). Neither the question
+    nor the explanation is recorded: the lecturer sees only that it was used."""
+    if not text:
+        await cl.Message(content=_t("explain_what")).send()
+        return
+    out = cl.Message(content="")
+    await out.send()
+    try:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(90.0, connect=10.0)) as client:
+            async with client.stream("POST", f"{BACKEND}/api/explain", headers=_auth(),
+                                     json={"session_id": cl.user_session.get("session_id"),
+                                           "concept": text[:600]}) as resp:
+                if _was_reset(resp):
+                    await out.remove()
+                    await _start_over()
+                    return
+                if resp.status_code != 200:
+                    await resp.aread()
+                    out.content = (_t("explain_off") if resp.status_code == 403 and "off" in resp.text else
+                                   _t("explain_too_many") if resp.status_code == 429 else
+                                   _ask_error_message(resp.status_code))
+                    await out.update()
+                    return
+                async for chunk in resp.aiter_text():
+                    if chunk:
+                        await out.stream_token(chunk)
+    except httpx.HTTPError as e:
+        log.warning("explain failed: %s", type(e).__name__)
+        out.content = _t("cut")
+        await out.update()
+        return
+    body = out.content.strip()
+    if body and not body.startswith(("_⚠️", "⚠️")):
+        out.content = _shown(f"{_t('explain_label')}\n\n{body}\n\n{_t('explain_private')}")
+    await out.update()
+
+
+async def _own_question(text: str) -> None:
+    """Sent with "My question": a question, whatever the chat was waiting for. It
+    still waits for that: the step's output, or the answer to our question."""
+    if not text:
+        await cl.Message(content=_t("question_empty")).send()
+        return
+    await _record({"author": "student", "kind": "text", "content": text})
+    await _ask(text)
+    if cl.user_session.get("probe_shown"):
+        await _remind_probe()
+
+
+@cl.action_callback("explain_more")
+async def on_explain_more(action: cl.Action):
+    """Under a short answer: the same thing at more length."""
+    await action.remove()
+    text = _t("explain_more_q")
+    await cl.Message(content=text, author="student", type="user_message").send()
+    await _record({"author": "student", "kind": "text", "content": text})
+    await _ask(text)
+
+
 @cl.on_message
 async def on_message(msg: cl.Message):
+    held = cl.user_session.get("held_answer")
+    if held:
+        # Another message while an answer could still be taken back: the answer goes first.
+        held["go"].set()
+        await held["done"].wait()
     if cl.user_session.get("reset_by_lecturer"):
         # The page didn't reload (e.g. the chat is inside another page): say it again.
         await _start_over(again=True)
@@ -950,6 +1085,12 @@ async def on_message(msg: cl.Message):
         await _send_my_work()
         if not (msg.content or "").strip():
             return
+    if getattr(msg, "command", None) in _EXPLAIN:
+        await _explain((msg.content or "").strip())
+        return
+    if getattr(msg, "command", None) in _QUESTION:
+        await _own_question((msg.content or "").strip())
+        return
     awaiting = cl.user_session.get("awaiting_output") if cl.user_session.get("paced") else None
     if awaiting is not None:
         # Asked for after "Done": this message is the step's output, unless it
@@ -1104,8 +1245,12 @@ async def _ask(text: str):
         return
     if review or answer:
         out.content = _answer_card(out.content, review)
+    reply = out.content
+    out.content = _shown(reply)
     await out.update()
-    await _record({"author": "tutor", "kind": "text", "content": out.content})
+    await _record({"author": "tutor", "kind": "text", "content": reply})
+    if _on("short_answers") and reply.startswith("💬") and text != _t("explain_more_q"):
+        await cl.Action(name="explain_more", payload={}, label=_t("btn_explain_more")).send(for_id=out.id)
 
 
 # What the server sends first while the lecturer reviews a question
@@ -1253,6 +1398,38 @@ async def _send_finish_button(step: dict):
                actions=[_finish_action(step)])
 
 
+# Back after this long, the student may have closed what the step needs (resume_card).
+RESUME_AFTER_MINUTES = 60
+
+
+def _ago(at: str) -> str:
+    """How long ago a server time (UTC) was, in words; "" for less than RESUME_AFTER_MINUTES."""
+    try:
+        t = datetime.datetime.fromisoformat(str(at).replace("Z", "")).replace(tzinfo=datetime.timezone.utc)
+    except ValueError:
+        return ""
+    now = datetime.datetime.now(datetime.timezone.utc)
+    if now - t < datetime.timedelta(minutes=RESUME_AFTER_MINUTES):
+        return ""
+    days = (now.astimezone().date() - t.astimezone().date()).days
+    return _t("ago_hours") if days <= 0 else _t("ago_day") if days == 1 else _t("ago_days", n=days)
+
+
+async def _resume_card(history: list[dict], st: dict) -> None:
+    """Back after a break, in the middle of a lab: where they stopped, and how to
+    bring the environment back: the step's `resume:` (exercise.yaml), else a general
+    line by the lab's workspace. Not recorded: it is about this visit."""
+    if not _on("resume_card") or not st.get("open"):
+        return
+    ago = _ago(history[-1].get("created_at") or "")
+    if not ago:
+        return
+    codespace = (cl.user_session.get("exercise") or {}).get("workspace") == "codespace"
+    how = st["step"].get("resume") or _t("resume_codespace" if codespace else "resume_other")
+    await _say(_t("resume_card", ago=ago, label=st["step"]["label"], title=st["step"].get("title") or "", how=how),
+               record=False)
+
+
 @cl.action_callback("finish")
 async def on_finish(action: cl.Action):
     await _finish(action.payload["step"], action)
@@ -1348,9 +1525,12 @@ async def _after_finish(r, n: int, action: cl.Action = None):
         return
     if r["status"] == "missing":
         # The hints would give the expected output away; the teacher sees them.
+        # (Unless the lecturer turned notice_tries on: then what the failed checks looked for.)
         cl.user_session.set("in_review", n)
-        await _say(_t("output_mismatch", label=label), kind="result", step=n,
-                   actions=[_paste_again(n)])
+        text = _t("output_mismatch", label=label)
+        if r.get("looked_for"):
+            text += "\n\n" + _t("looked_for", lines="\n".join(f"- {h}" for h in r["looked_for"]))
+        await _say(text, kind="result", step=n, actions=[_paste_again(n)])
         return
     if r["status"] != "done":
         await _not_this_step(r["state"], n)
@@ -1400,6 +1580,7 @@ async def _poll(session_id: str, token: str):
     a step the teacher just opened. Pauses while the browser is disconnected
     and ends when Chainlit drops the session (a reload starts a new one)."""
     session = cl.context.session
+    looks = 0
     try:
         while True:
             if WebsocketSession.get_by_id(session.id) is None:
@@ -1413,6 +1594,9 @@ async def _poll(session_id: str, token: str):
                 cl.user_session.set("dead_socket", None)
                 _interrupt_pick()
             try:
+                looks += 1
+                if looks % SWITCHES_EVERY == 0:
+                    await _load_switches()
                 async with cl.user_session.get("lock"):
                     await _sync_others()
                     if cl.user_session.get("in_review") is not None:
@@ -1460,7 +1644,47 @@ async def _ask_pending_probes():
 def _probe_text(probe: dict) -> str:
     head = (_t("quiz_head", step=probe.get("quiz_step")) if probe.get("source") == "quiz"
             else _t("lecturer_asks"))
-    return f"{head}\n\n> {probe['body']}\n\n{_t('answer_here')}"
+    parts = f"{_t('quiz_parts', n=probe['parts'])}\n\n" if probe.get("parts") else ""
+    return f"{head}\n\n> {probe['body']}\n\n{parts}{_t('answer_here')}"
+
+
+# An answer waits this long before it is sent, with a button to take it back (question_button).
+# Before, not after: once it is graded, taking it back would be a second try.
+UNDO_SECONDS = 6
+
+
+async def _hold_answer() -> str:
+    """"send", or what the student chose meanwhile: _CANCEL, or "question"."""
+    held = {"go": asyncio.Event(), "done": asyncio.Event(), "choice": "send"}
+    cl.user_session.set("held_answer", held)
+    note = cl.Message(content=_t("sending_answer", seconds=UNDO_SECONDS), actions=[
+        cl.Action(name="hold", payload={"value": v}, label=_t(k))
+        for v, k in ((_CANCEL, "opt_cancel"), ("question", "opt_really_question"))])
+    await note.send()
+    await cl.context.emitter.task_end()  # else the buttons are disabled: the chat counts as busy
+    try:
+        await asyncio.wait_for(held["go"].wait(), UNDO_SECONDS)
+    except asyncio.TimeoutError:
+        pass
+    cl.user_session.set("held_answer", {**held, "closed": True})
+    await note.remove()
+    return held["choice"]
+
+
+def _release_answer() -> None:
+    """The held answer was sent (or taken back): a message that waited for it goes on."""
+    held = cl.user_session.get("held_answer")
+    cl.user_session.set("held_answer", None)
+    if held:
+        held["done"].set()
+
+
+@cl.action_callback("hold")
+async def on_hold(action: cl.Action):
+    held = cl.user_session.get("held_answer")
+    if held and not held.get("closed") and not held["go"].is_set():
+        held["choice"] = action.payload["value"]
+        held["go"].set()
 
 
 async def _probe_answer(text: str):
@@ -1494,12 +1718,42 @@ async def _probe_answer(text: str):
             return "cancelled"
         if chosen != "answer":
             return "question"
+    try:
+        if _on("question_button"):
+            choice = await _hold_answer()
+            if choice == _CANCEL:
+                await _record({"author": "student", "kind": "text", "content": _t("opt_cancel")})
+                await _say(_t("cancelled_answer"))
+                return "cancelled"
+            if choice == "question":
+                return "question"
+        async with cl.user_session.get("lock"):
+            await _answer_probe(d["probe"], text)
+            await _ask_pending_probes()
+            if cl.user_session.get("paced"):
+                await _show_state()
+    finally:
+        _release_answer()
+    return "answered"
+
+
+@cl.action_callback("keep_answer")
+async def on_keep_answer(action: cl.Action):
+    """A partly right answer, left as it is (fair_grading)."""
     async with cl.user_session.get("lock"):
-        await _answer_probe(d["probe"], text)
+        await _drop_keep_button()
+        await _record({"author": "student", "kind": "text", "content": _t("btn_keep_answer")})
+        await _answer_probe({"id": action.payload["probe"]}, "", keep_first=True)
         await _ask_pending_probes()
         if cl.user_session.get("paced"):
             await _show_state()
-    return "answered"
+
+
+async def _drop_keep_button() -> None:
+    button = cl.user_session.get("keep_button")
+    cl.user_session.set("keep_button", None)
+    if button is not None:
+        await button.remove()
 
 
 async def _remind_probe():
@@ -1509,13 +1763,14 @@ async def _remind_probe():
         await _say(_t("remind", body=probes[0]["body"]))
 
 
-async def _answer_probe(probe: dict, answer: str):
-    """Send the student's answer and show how it went."""
+async def _answer_probe(probe: dict, answer: str, keep_first: bool = False):
+    """Send the student's answer and show how it went. keep_first: their partly
+    right answer stays as it is (fair_grading)."""
     try:
         async with httpx.AsyncClient(timeout=60) as client:
             r = await client.post(
                 f"{BACKEND}/api/probes/answer",
-                json={"probe_id": probe["id"], "answer": answer},
+                json={"probe_id": probe["id"], "answer": answer, "keep_first": keep_first},
                 headers=_auth(),
             )
     except httpx.HTTPError as e:
@@ -1524,6 +1779,13 @@ async def _answer_probe(probe: dict, answer: str):
         return
     if r.status_code == 200:
         data = r.json()
+        await _drop_keep_button()
+        if data.get("missing"):
+            # Partly right: the question stays open, and the next answer completes this one.
+            keep = cl.Action(name="keep_answer", payload={"probe": probe["id"]}, label=_t("btn_keep_answer"))
+            cl.user_session.set("keep_button", keep)
+            await _say(_t("answer_add", missing=data["missing"]), kind="result", actions=[keep])
+            return
         if data.get("exam"):
             # An exam (backend/exam.py): neither a grade nor whether it was right.
             # (The lecturer may have made it one after this chat opened.)

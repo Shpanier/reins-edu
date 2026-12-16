@@ -12,6 +12,7 @@ import { Languages } from "lucide-react";
 import type { Lang } from "./types";
 import { shellStrings } from "./i18n/shell";
 import { reviewStrings } from "./i18n/review";
+import { switchStrings } from "./i18n/switches";
 import { pacingStrings } from "./i18n/pacing";
 import { coursesStrings } from "./i18n/courses";
 import { exercisesStrings } from "./i18n/exercises";
@@ -344,6 +345,7 @@ const STRINGS = {
     more: "Normal + more",
     answersIn: "Suggested answers in",
     direct: "Direct answer",
+    full: "Full answer",
     draftedBy: "Drafted by {m}",
     regenerate: "✨ Redo with {m}",
     regenerating: "{m} is drafting again…",
@@ -871,6 +873,7 @@ const STRINGS = {
     more: "רגיל + הרחבה",
     answersIn: "תשובות מוצעות בשפה",
     direct: "תשובה ישירה",
+    full: "תשובה מלאה",
     draftedBy: "נכתב על ידי {m}",
     regenerate: "✨ לכתוב מחדש עם {m}",
     regenerating: "{m} כותב מחדש…",
@@ -1081,7 +1084,7 @@ const STRINGS = {
 
 // Every string: the original table above plus one file per area (src/i18n/).
 // New strings go in the area files; a key there replaces one of the same name above.
-const AREAS = [shellStrings, reviewStrings, pacingStrings, coursesStrings, exercisesStrings, studentsStrings,
+const AREAS = [shellStrings, reviewStrings, switchStrings, pacingStrings, coursesStrings, exercisesStrings, studentsStrings,
   notifyStrings, signinStrings, updatesStrings, answersStrings, plansStrings];
 const ALL: Record<Lang, Record<string, string>> = {
   en: Object.assign({}, STRINGS.en, ...AREAS.map((a) => a.en)),
@@ -1092,6 +1095,7 @@ export type StringKey =
   | keyof typeof STRINGS["en"]
   | keyof typeof shellStrings.en
   | keyof typeof reviewStrings.en
+  | keyof typeof switchStrings.en
   | keyof typeof pacingStrings.en
   | keyof typeof coursesStrings.en
   | keyof typeof exercisesStrings.en

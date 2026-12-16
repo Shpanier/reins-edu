@@ -6,9 +6,10 @@ import { Button, FormField, Modal, Notice, Select, useToast } from "../component
 import { TutorForm } from "./TutorForm";
 import { NotificationSettings } from "./Notifications";
 import { SigninSettings } from "./SigninSettings";
+import { SwitchSettings } from "./SwitchSettings";
 
-/** The AI tutor's key, the student chat's language, and where this
- *  installation keeps its files. */
+/** The AI tutor's key, the student chat's language, the switches for what
+ *  students get, and where this installation keeps its files. */
 export function SettingsModal({ settings, onChanged, onClose, focus, onNotifyChanged }: {
   settings: Settings;
   onChanged: (s: Settings) => void;
@@ -74,6 +75,11 @@ export function SettingsModal({ settings, onChanged, onClose, focus, onNotifyCha
             <option value="en">{t("setLangEn")}</option>
           </Select>
         </FormField>
+      </section>
+
+      <hr className="vc-divider" />
+      <section className="vc-section">
+        <SwitchSettings />
       </section>
 
       <hr className="vc-divider" />

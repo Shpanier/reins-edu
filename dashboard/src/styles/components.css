@@ -260,6 +260,10 @@
 .vc-kv > dt { color: var(--c-text-3); }
 .vc-kv > dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
+/* The switches for what students get (app/SwitchSettings.tsx). */
+.vc-switches { display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.vc-switches .vc-hint { margin: 2px 0 0; padding-inline-start: 48px; }
+
 /* Responsive card grid. */
 .vc-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
 .vc-grid--wide { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }

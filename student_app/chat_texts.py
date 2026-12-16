@@ -243,6 +243,58 @@ TEXTS: dict[str, tuple[str, str]] = {
                              "of your exam grade.{note}"),
     "answer_recorded_exam": ("📝 התשובה שלכם נרשמה. היא תיבדק בהמשך ותיכלל בציון המבחן.",
                              "📝 Your answer has been recorded. It will be graded later as part of your exam grade."),
+    # --- the lecturer's switches (backend/switches.py) ---
+    # fair_grading: a question that asks several things, and an answer that can be completed once.
+    "quiz_parts": ("בשאלה הזו {n} חלקים. ענו על כולם בהודעה אחת.",
+                   "This question has {n} parts. Answer all of them in one message."),
+    "answer_add": ("👍 **התשובה בכיוון הנכון, אבל חלק אחד חסר:** {missing}\n\nכתבו רק את מה שחסר, והוא יצטרף למה "
+                   "שכבר כתבתם. אפשר גם להשאיר את התשובה כמו שהיא.",
+                   "👍 **You're on the right track, but one part is missing:** {missing}\n\nWrite only what is missing; "
+                   "it is added to what you already wrote. You can also leave your answer as it is."),
+    "btn_keep_answer": ("להשאיר את התשובה כמו שהיא", "Leave my answer as it is"),
+    # short_answers
+    "btn_explain_more": ("🔎 להסביר עוד", "🔎 Explain more"),
+    "explain_more_q": ("אפשר להסביר לי יותר את התשובה האחרונה?", "Can you explain the last answer more?"),
+    # explain_simply
+    "cmd_explain": ("הסבר פשוט", "Explain simply"),
+    "cmd_explain_tip": ("הסבר קצר ומיידי למושג או לפקודה. המרצה רואה רק שהשתמשתם בכפתור, לא מה שאלתם.",
+                        "A short explanation of a term or a command, at once. Your lecturer sees only that you used "
+                        "the button, not what you asked."),
+    "explain_what": ("💡 על מה להסביר? לחצו שוב על **הסבר פשוט**, כתבו מושג או פקודה (למשל `port mapping`) ושלחו.",
+                     "💡 What should I explain? Click **Explain simply** again, write a term or a command (for example "
+                     "`port mapping`), and send."),
+    "explain_label": ("💡 **הסבר פשוט**", "💡 **Explained simply**"),
+    "explain_private": ("_ההסבר הזה לא נשמר. המרצה רואה רק שהשתמשתם בכפתור, לא מה שאלתם._",
+                        "_This isn't saved. Your lecturer sees only that you used the button, not what you asked._"),
+    "explain_off": ("הכפתור הזה לא פעיל כרגע. אפשר לשאול כאן בצ'אט.",
+                    "This button is off right now. You can ask here in the chat."),
+    "explain_too_many": ("השתמשתם בכפתור הזה הרבה בשעה האחרונה. נסו שוב בעוד כמה דקות, או שאלו כאן בצ'אט.",
+                         "You used this button a lot in the last hour. Try again in a few minutes, or ask here in the chat."),
+    # question_button
+    "cmd_question": ("שאלה שלי", "My question"),
+    "cmd_question_tip": ("ההודעה תישלח כשאלה, ולא כתשובה או כפלט של השלב",
+                         "Your message is sent as a question, not as an answer or the step's output"),
+    "question_empty": ("❓ לחצו שוב על **שאלה שלי**, כתבו את השאלה ושלחו.",
+                       "❓ Click **My question** again, write your question, and send."),
+    "sending_answer": ("✍️ התשובה נשלחת בעוד {seconds} שניות. התחרטתם?",
+                       "✍️ Your answer is sent in {seconds} seconds. Changed your mind?"),
+    "opt_really_question": ("❓ זו בעצם שאלה", "❓ It's really a question"),
+    # notice_tries
+    "looked_for": ("**מה הבדיקה חיפשה ולא מצאה בפלט:**\n{lines}", "**What the check looked for and didn't find:**\n{lines}"),
+    # resume_card
+    "resume_card": ("🔁 **חוזרים לעבודה.** עצרתם {ago} בשלב {label}: {title}.\n\n{how}",
+                    "🔁 **Back to work.** You stopped {ago} on step {label}: {title}.\n\n{how}"),
+    "resume_codespace": ("אם ה־Codespace נסגר, פתחו אותו שוב. הקבצים שלכם נשמרו, אבל כל מה שרץ נעצר. שרתים, "
+                         "containers ו־cluster צריך להפעיל מחדש, עם הפקודות מהשלבים הקודמים.",
+                         "If the Codespace closed, open it again. Your files are kept, but everything that was running "
+                         "has stopped: start servers, containers or a cluster again with the commands from the earlier steps."),
+    "resume_other": ("אם סגרתם את הטרמינל או כיביתם את המחשב, מה שרץ שם נעצר. הפעילו אותו מחדש עם הפקודות "
+                     "מהשלבים הקודמים.",
+                     "If you closed the terminal or turned the computer off, what was running there has stopped. Start it "
+                     "again with the commands from the earlier steps."),
+    "ago_hours": ("לפני כמה שעות", "a few hours ago"),
+    "ago_day": ("אתמול", "yesterday"),
+    "ago_days": ("לפני {n} ימים", "{n} days ago"),
     "question_closed": ("השאלה הזו כבר לא פתוחה (כבר עניתם עליה, או שהמרצה ביטל אותה).",
                         "This question is no longer open (you already answered it, or your lecturer withdrew it)."),
 }

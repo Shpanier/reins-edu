@@ -810,6 +810,10 @@ def overview(ex: dict[str, Any]) -> dict[str, Any]:
     courses = []
     with db.conn() as c:
         plan_rows = plans._entries(c, eid)
+        # "Explain simply" (routes/explain.py) keeps only that it was used: how many times.
+        explained = {r["session_id"]: r["n"] for r in c.execute(
+            "SELECT e.session_id, COUNT(*) AS n FROM explain_uses e JOIN sessions s ON s.id = e.session_id "
+            "WHERE s.exercise = ? GROUP BY e.session_id", (eid,))}
         for cid, name in _courses_of(c, eid):
             latest = {r["user_id"]: r for r in _latest_sessions(c, eid, cid)}
             members = (c.execute("SELECT COUNT(*) AS n FROM course_members WHERE course_id = ?",
@@ -845,6 +849,7 @@ def overview(ex: dict[str, Any]) -> dict[str, Any]:
                     "skipped": [label(ex, k["step"]) for k in checks if k["status"] == "skipped"],
                     # Steps out of this student's path (backend/plans.py): {step: removed | skipped}.
                     "out": {n: e["mode"] for n, e in out.items()},
+                    "explained": explained.get(r["id"], 0),
                     "quiz_pending": sum(1 for q in quiz_rows if q["status"] == "pending"),
                     # Quiz answers graded too low: the teacher decides (review_answer).
                     "quiz_review": sum(1 for q in quiz_rows if q["review_status"] == "waiting"),

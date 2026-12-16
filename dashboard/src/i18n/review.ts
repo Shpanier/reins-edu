@@ -28,6 +28,7 @@ export const reviewStrings = defineStrings(
     // ---- options
     reviewTranslateTo: "Questions in other languages: translate to",
     reviewTranslateOff: "Don't translate",
+    reviewSlots: "Answers to prepare for each question ({n} now; fewer answers cost fewer tokens)",
     reviewBest: "Also draft an answer by {m}",
     reviewBestLevel: "at level",
     reviewBestOff: "An extra answer by {m} needs an Anthropic (Claude) API key. Add one in Settings.",
@@ -47,6 +48,7 @@ export const reviewStrings = defineStrings(
     reviewLevelHelpNormal: "The hint, the next step and why it matters.",
     reviewLevelHelpMore: "Adds a short worked example; still no solution.",
     reviewLevelHelpDirect: "Answers the question plainly and fully.",
+    reviewLevelHelpFull: "The complete answer to what was asked, with the commands or code.",
     reviewLevelHelpBest: "The extra answer is drafted by a stronger model, at the level chosen above.",
 
     // ---- a question card
@@ -84,7 +86,14 @@ export const reviewStrings = defineStrings(
     answersIn: "Answer language",
     reviewSaveToBank: "Save the answer I send to the question bank",
     regenerate: "Redo with {m}",
-    reviewRegenHint: "Draft the four answers again with {m}",
+    reviewRegenHint: "Draft these answers again with {m}",
+    reviewDraftAlso: "Also prepare:",
+    reviewExact: "Send the answer itself:",
+    reviewExactQuestion: "Answer to the question",
+    reviewExactSolution: "The step's solution",
+    reviewExactResult: "The correct result",
+    reviewExactHelp: "From the exercise itself, so it costs no tokens. It isn't saved to the question bank.",
+    reviewExactPersonal: "It has this student's own values, so it can't go to the whole class. Use “Send the answer” for that.",
     regenFailed: "Couldn't draft the answers again.",
     fromBank: "From the question bank",
     bankMatch: "{p}% match",
@@ -116,6 +125,8 @@ export const reviewStrings = defineStrings(
 
     // ---- "Answered recently": an answer can still go to the whole class
     answeredTitle: "Answered recently",
+    answeredAuto: "Answered automatically",
+    answeredAutoTitle: "A simple question (a tool, syntax or a concept) that didn't wait for you.",
     answeredHint: "Answers you sent in the last 12 hours. One that suits everyone can still go to the whole class.",
     answeredSendAll: "Send to all students",
     answeredSendN: "Send to {n:one student|# students}",
@@ -214,6 +225,7 @@ export const reviewStrings = defineStrings(
     // ---- options
     reviewTranslateTo: "שאלות בשפות אחרות: לתרגם ל",
     reviewTranslateOff: "לא לתרגם",
+    reviewSlots: "אילו תשובות להכין לכל שאלה (כרגע {n}; פחות תשובות עולות פחות טוקנים)",
     reviewBest: "לכתוב גם תשובה של {m}",
     reviewBestLevel: "ברמה",
     reviewBestOff: "תשובה נוספת של {m} דורשת מפתח API של Anthropic (Claude). אפשר להוסיף אותו בהגדרות.",
@@ -233,6 +245,7 @@ export const reviewStrings = defineStrings(
     reviewLevelHelpNormal: "הרמז, הצעד הבא ולמה הוא חשוב.",
     reviewLevelHelpMore: "מוסיפה דוגמה קצרה; עדיין בלי פתרון.",
     reviewLevelHelpDirect: "עונה על השאלה ישירות ובמלואה.",
+    reviewLevelHelpFull: "התשובה המלאה למה ששאלו, עם הפקודות או הקוד.",
     reviewLevelHelpBest: "את התשובה הנוספת כותב מודל חזק יותר, ברמה שנבחרה למעלה.",
 
     // ---- a question card
@@ -270,7 +283,14 @@ export const reviewStrings = defineStrings(
     answersIn: "שפת התשובות",
     reviewSaveToBank: "לשמור את התשובה שאשלח בבנק השאלות",
     regenerate: "לכתוב מחדש עם {m}",
-    reviewRegenHint: "לכתוב מחדש את ארבע התשובות עם {m}",
+    reviewRegenHint: "לכתוב את התשובות האלה מחדש עם {m}",
+    reviewDraftAlso: "להכין גם:",
+    reviewExact: "לשלוח את התשובה עצמה:",
+    reviewExactQuestion: "התשובה לשאלה",
+    reviewExactSolution: "הפתרון של השלב",
+    reviewExactResult: "התוצאה הנכונה",
+    reviewExactHelp: "מתוך התרגיל עצמו, ולכן לא עולה טוקנים. לא נשמרת בבנק השאלות.",
+    reviewExactPersonal: "יש בה ערכים אישיים של הסטודנט הזה, ולכן אי אפשר לשלוח אותה לכל הכיתה. אפשר דרך \"שליחת התשובה\".",
     regenFailed: "לא הצלחנו לכתוב את התשובות מחדש.",
     fromBank: "מבנק השאלות",
     bankMatch: "התאמה של {p}%",
@@ -301,6 +321,8 @@ export const reviewStrings = defineStrings(
 
     // ---- "Answered recently": an answer can still go to the whole class
     answeredTitle: "נענו לאחרונה",
+    answeredAuto: "נענתה אוטומטית",
+    answeredAutoTitle: "שאלה פשוטה (על כלי, תחביר או מושג) שלא חיכתה לכם.",
     answeredHint: "תשובות ששלחתם ב־12 השעות האחרונות. תשובה שמתאימה לכולם אפשר עדיין לשלוח לכל הכיתה.",
     answeredSendAll: "לשלוח לכל הסטודנטים",
     answeredSendN: "לשלוח ל{n:סטודנט אחד|־# סטודנטים}",

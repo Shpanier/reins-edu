@@ -134,6 +134,8 @@ export const pacingStrings = defineStrings(
     pacingFlag: "{label}: let through without a match. Missing:",
     pacingFlagExam: "{label}: the output didn't match. Missing:",
     pacingSkipped: "Skipped {labels}",
+    pacingExplained: "Used “Explain simply” {n:once|# times}",
+    pacingExplainedTitle: "Only the number is kept, not what was asked.",
     pacingOpenForThem: "Open for them up to {label}",
 
     // ---- questions after steps
@@ -298,6 +300,8 @@ export const pacingStrings = defineStrings(
     pacingFlag: "{label}: אישרת להמשיך בלי התאמה. חסר:",
     pacingFlagExam: "{label}: הפלט לא תאם. חסר:",
     pacingSkipped: "דילג/ה על {labels}",
+    pacingExplained: "\"הסבר פשוט\": {n:פעם אחת|# פעמים}",
+    pacingExplainedTitle: "נשמר רק המספר, לא מה ששאלו.",
     pacingOpenForThem: "פתוח עבורם עד {label}",
 
     // ---- questions after steps

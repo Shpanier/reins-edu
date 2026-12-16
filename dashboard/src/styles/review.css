@@ -143,6 +143,7 @@
 .vc-review-row:focus-within { border-color: var(--c-brand); box-shadow: 0 0 0 1px var(--c-brand); }
 .vc-review-row[data-tone="bank"] { --tone: var(--c-success); border-color: var(--c-success-border); }
 .vc-review-row[data-tone="best"] { --tone: var(--c-info); border-color: var(--c-info-border); }
+.vc-review-row[data-tone="exact"] { --tone: var(--c-warning); border-color: var(--c-warning-border); }
 .vc-review-row[data-tone="own"] { --tone: var(--c-border-strong); background: var(--c-surface-2); }
 .vc-review-row[data-tone="failed"] { --tone: var(--c-danger); background: var(--c-danger-soft); }
 .vc-review-row__head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 26px; }
@@ -223,3 +224,10 @@
 .vc-answered__compose { display: grid; gap: 6px; }
 .vc-answered__compose .vc-textarea { min-height: 0; line-height: 1.5; }
 .vc-answered__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+/* What isn't on the card yet: drafts on request, and the exercise's own answer. */
+.vc-review-more { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.vc-review-more__label { color: var(--c-text-2); font-size: var(--fs-sm); font-weight: 600; }
+.vc-review-key { width: 15px; height: 15px; flex: none; color: var(--c-warning); }
+.vc-review-options__slots { display: flex; flex-wrap: wrap; gap: 6px 16px; width: 100%; margin: 0; padding: 0; border: 0; }
+.vc-review-options__slots legend { margin-bottom: 6px; padding: 0; }

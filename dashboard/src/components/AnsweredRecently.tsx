@@ -122,6 +122,9 @@ export function AnsweredRecently({ exerciseId, refresh, plain }: {
                   <div className="vc-answered__head">
                     <span className="vc-answered__name" dir={textDir(a.username)}>{a.username}</span>
                     <span className="u-muted u-xs"><Time value={a.answered_at ?? a.created_at} /></span>
+                    {a.slot === "auto" && (
+                      <span className="vc-badge vc-badge--info" title={t("answeredAutoTitle")}>{t("answeredAuto")}</span>
+                    )}
                     {a.sent_to_class > 0 && (
                       <span className="vc-badge vc-badge--success">
                         <Megaphone aria-hidden="true" /> {t("answeredSentBadge", { n: a.sent_to_class })}
