@@ -91,6 +91,15 @@ div.bg-accent.rounded-3xl:has(.message-content) .prose :not(pre) > code { backgr
 .dark .message-content.reins-answer { background: rgba(217, 154, 0, .14); }
 .dark .message-content.reins-answer .reins-answer__label { color: #f2c75c; }
 
+/* The button a message was sent with ("My question"), named in the student's bubble: Chainlit's
+   bright blue can't be read on the action colour. */
+div.bg-accent.rounded-3xl .command-span { color: inherit; opacity: .8; font-size: 14px; }
+/* Seconds to take an answer back, or an answer to complete: the choice has to be seen. */
+.message-content.reins-choice + div button {
+  border: 1px solid hsl(var(--border)); background: hsl(var(--card)); color: hsl(var(--foreground)); margin-inline-end: 6px;
+}
+.message-content.reins-choice + div button:hover { background: hsl(var(--accent)); }
+
 /* "Explain simply": the same card in the action colour, so it isn't taken for the lecturer's answer. */
 .message-content.reins-answer.reins-answer--explained { background: hsl(var(--primary) / .07); border-color: hsl(var(--primary)); }
 .message-content.reins-answer.reins-answer--explained .reins-answer__label { color: hsl(var(--primary)); }
@@ -137,7 +146,8 @@ div.bg-accent.rounded-3xl:has(.message-content) .prose :not(pre) > code { backgr
 @media (min-width: 1000px) {
   .reins-sheet-open #root { width: calc(100vw - var(--reins-sheet-w, 400px)); }
   .reins-sheet-open #root > * { max-width: 100%; }
-  .reins-sheet-open .reins-fold-all { margin-inline-end: var(--reins-sheet-w, 400px); }
+  .reins-sheet-open .reins-fold-all[dir="ltr"] { margin-inline-end: var(--reins-sheet-w, 400px); }
+  .reins-sheet { top: 0; z-index: 60; }
 }
 @media (max-width: 999px) { .reins-sheet { width: min(100vw, 460px); box-shadow: -8px 0 24px rgba(0, 0, 0, .18); } }
 @media (max-width: 560px) { .reins-sheet { width: 100vw; border-left: 0; } .reins-sheet-btn { padding: 0 8px; font-size: 13px; } }

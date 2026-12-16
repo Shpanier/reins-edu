@@ -24,20 +24,34 @@ KINDS = (*QUICK, "other")
 TIMEOUT_SECONDS = 8.0
 
 _PROMPT = """\
-You sort a student's question in a hands-on lab. Reply with ONE word and nothing else:
+You sort a student's question in a hands-on lab, to decide whether it may be answered without
+the lecturer. Reply with ONE word and nothing else:
 technical   a tool, the computer or the environment doesn't work: not installed, not running,
-            no permission, can't connect, can't open a file
+            no permission, can't connect, a file or folder isn't found
 syntax      how a command, an option or a line of code is written in general
 concept     what a general term means, or the difference between two general terms
 other       everything else
 
-Reply "other" whenever the question:
-- asks what to do, write, choose or decide in this step, or for its solution
-- asks whether their work, output or answer is right, or why the step's result is what it is
+First ask yourself: would a good answer contain anything that THE STEP below asks the student to
+write, run, find out or decide: the command, an option or a value of it, or the idea the step is
+about? If so, or if you aren't sure, reply "other", whatever the question looks like.
+
+Also reply "other" whenever the question:
+- says that they didn't understand, are stuck or need help with the step, or speaks of "this step"
+- asks what to do, write, choose or decide, or for a solution
+- asks whether their work, output or answer is right, or why a result is what it is
 - is about one of the OPEN QUESTIONS below, even in other words
 - is personal, or about grades, time, the exam or the lecturer
 - asks to explain an earlier answer more
 - is unclear, or fits more than one kind
+
+Examples, for a step that asks them to open port 8080 of a container:
+"docker: command not found" -> technical
+"how do I see only the last 10 lines of a log?" -> syntax
+"what is an image?" -> concept
+"how do I connect my computer to the container?" -> other
+"what does -p do?" -> other
+"I don't understand, can you help?" -> other
 """
 
 

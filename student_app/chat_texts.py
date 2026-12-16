@@ -247,10 +247,12 @@ TEXTS: dict[str, tuple[str, str]] = {
     # fair_grading: a question that asks several things, and an answer that can be completed once.
     "quiz_parts": ("בשאלה הזו {n} חלקים. ענו על כולם בהודעה אחת.",
                    "This question has {n} parts. Answer all of them in one message."),
-    "answer_add": ("👍 **התשובה בכיוון הנכון, אבל חלק אחד חסר:** {missing}\n\nכתבו רק את מה שחסר, והוא יצטרף למה "
+    "answer_add": ("👍 **התשובה בכיוון הנכון, אבל חלק אחד חסר:** {missing}.\n\nכתבו רק את מה שחסר, והוא יצטרף למה "
                    "שכבר כתבתם. אפשר גם להשאיר את התשובה כמו שהיא.",
-                   "👍 **You're on the right track, but one part is missing:** {missing}\n\nWrite only what is missing; "
+                   "👍 **You're on the right track, but one part is missing:** {missing}.\n\nWrite only what is missing; "
                    "it is added to what you already wrote. You can also leave your answer as it is."),
+    "missing_part": ("קראו את השאלה שוב, ובדקו על מה עוד לא עניתם",
+                     "read the question again and check what you haven't answered yet"),
     "btn_keep_answer": ("להשאיר את התשובה כמו שהיא", "Leave my answer as it is"),
     # short_answers
     "btn_explain_more": ("🔎 להסביר עוד", "🔎 Explain more"),

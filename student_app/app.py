@@ -1784,7 +1784,9 @@ async def _answer_probe(probe: dict, answer: str, keep_first: bool = False):
             # Partly right: the question stays open, and the next answer completes this one.
             keep = cl.Action(name="keep_answer", payload={"probe": probe["id"]}, label=_t("btn_keep_answer"))
             cl.user_session.set("keep_button", keep)
-            await _say(_t("answer_add", missing=data["missing"]), kind="result", actions=[keep])
+            # "?": the grader couldn't name the part without giving the answer away.
+            part = _t("missing_part") if data["missing"] == "?" else f'"{data["missing"].strip(" .")}"'
+            await _say(_t("answer_add", missing=part), kind="result", actions=[keep])
             return
         if data.get("exam"):
             # An exam (backend/exam.py): neither a grade nor whether it was right.

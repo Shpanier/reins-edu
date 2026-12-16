@@ -197,7 +197,9 @@ async def _quick_answer(req: "AskRequest", s, ex, sys_prompt: str, msgs: list[di
     waiting = [q["body"] for q in open_questions.pending(req.session_id)] + [
         q["body"] for q in pacing.held_quiz(req.session_id)]
     kind = await triage.kind_of(req.message, step[:6000], waiting)
-    if kind not in triage.QUICK:
+    # While the student owes an answer to a question, a concept or syntax question may be
+    # that question in other words: only a tool that doesn't work is answered at once.
+    if kind not in triage.QUICK or (waiting and kind != "technical"):
         return None
 
     async def write() -> str:

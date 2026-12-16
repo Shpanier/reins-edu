@@ -457,6 +457,8 @@
   const ANSWER = /^💬\s*(תשובה|Answer)/;
   // "Explain simply" (student_app/app.py, _explain): the same card in the action colour.
   const EXPLAINED = /^💡\s*(הסבר פשוט|Explained simply)/;
+  // A choice to make now (chat_texts.py: sending_answer, answer_add): its buttons stand out.
+  const CHOICE = /^(✍️\s*(התשובה נשלחת בעוד|Your answer is sent in)|👍)/;
   const markAnswer = (box) => {
     const first = box.querySelector('[role="article"]');
     const text = first ? (first.textContent || "").trim() : "";
@@ -465,6 +467,7 @@
     box.classList.toggle("reins-answer", yes);
     box.classList.toggle("reins-answer--ltr", yes && !HE.test(text));
     box.classList.toggle("reins-answer--explained", yes && explained);
+    box.classList.toggle("reins-choice", CHOICE.test(text));
     if (yes) first.classList.add("reins-answer__label");
   };
 

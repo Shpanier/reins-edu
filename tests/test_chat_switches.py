@@ -253,7 +253,7 @@ def test_what_is_missing_is_said_and_the_answer_can_stay(chat):
     _answering(chat, "fair_grading")
     chat.replies["probes/answer"] = _Reply({"auto_grade": None, "why": None, "review": False, "missing": "why"})
     _send(chat, "8080")
-    assert chat.shown[-1] == _t("answer_add", missing="why") and [a.name for a in chat.last.actions] == ["keep_answer"]
+    assert chat.shown[-1] == _t("answer_add", missing='"why"') and [a.name for a in chat.last.actions] == ["keep_answer"]
     chat.replies["probes/answer"] = _Reply({"auto_grade": 1, "why": "no reason", "review": False})
     asyncio.run(chat.app.on_keep_answer(SimpleNamespace(payload={"probe": 7})))
     assert _posted(chat, "probes/answer")[-1] == {"probe_id": 7, "answer": "", "keep_first": True}

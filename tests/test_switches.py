@@ -278,6 +278,17 @@ def test_the_fair_grader_is_told_not_to_take_off_for_what_wasnt_asked():
     assert "never lower the score for it" in text and "2: a reason" in text and "a long model answer" in text
 
 
+@pytest.mark.parametrize("missing, shown", [
+    ("ולמה לא כתבנו 80:80", "ולמה לא כתבנו 80:80"),
+    ("למה לא כתבנו 80:80?", "למה לא כתבנו 80:80?"),
+    ("שה־port במחשב עלול להיות תפוס על ידי שרת אחר", ""),          # that is the answer
+    ("ולמה לא כתבנו 80:80, כי ההרשאות דורשות root במערכת ההפעלה של המחשב שלכם ולכן צריך מספר גבוה", ""),
+    ("", ""),
+])
+def test_what_is_missing_is_said_only_in_the_questions_words(missing, shown):
+    assert grader.missing_line("מה עושה -p 8080:80? ולמה לא כתבנו 80:80?", missing) == shown
+
+
 @pytest.mark.parametrize("body, n", [("Why?", 0), ("What? Why?", 2), ("מה קרה? למה? איך תתקנו?", 3),
                                      ("What does `ls file?.txt ?` print?", 0)])
 def test_question_parts(body, n):
@@ -317,7 +328,9 @@ def test_explain_is_told_which_questions_it_must_not_answer(client, student, cha
     _on("explain_simply")
     _open_question(client, student)
     client.post("/api/explain", headers=student[0], json={"session_id": student[1], "concept": "ports"})
-    assert Q1 in chat_model.seen[0][0]
+    system = chat_model.seen[0][0]
+    assert Q1 in system and "write in English" in system
+    assert "Read this." in system  # the step they are on now, so its answer isn't given away
 
 
 def test_explain_is_off_in_an_exam_and_has_a_limit(client, student, chat_model, monkeypatch):
@@ -421,9 +434,16 @@ def test_the_sorter_knows_the_step_and_the_open_question(client, teacher, studen
     review_mod._set_setting("review_mode", "on")
     _on("quick_answers")
     _open_question(client, student)
-    chat_model.say = _sorter("syntax")
-    client.post("/api/ask", headers=student[0], json={"session_id": student[1], "message": "which port"})
-    assert Q1 in chat_model.seen[0][0]
+    chat_model.say = _sorter("technical")
+    r = client.post("/api/ask", headers=student[0], json={"session_id": student[1], "message": "docker is down"})
+    assert Q1 in chat_model.seen[0][0] and r.headers.get("X-Reins-Answer") == "1"
+    # A concept may be the open question in other words: it waits, whatever the sorter says.
+    chat_model.say = _sorter("concept")
+    t, box = _ask(client, student, "what is a port")
+    item = _queued(client, teacher, student[1])
+    assert item
+    client.post(f"/api/reviews/{item['id']}/select", headers=teacher, json={"chosen": "own", "text": "by hand"})
+    t.join(10)
 
 
 # --- 8. back after a break ----------------------------------------------------------------------------------

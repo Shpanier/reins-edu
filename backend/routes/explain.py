@@ -33,16 +33,24 @@ MAX_PER_HOUR = 40
 _PROMPT = """\
 You explain ONE term, command or idea to a student in a {course} course, in plain words.
 
-- Write in the language the student wrote in. Keep commands and code words in backticks.
+- The course is in {language}: write in {language}, also when they wrote only an English term.
+  Only for a whole sentence in another language, use that language. Keep commands and code
+  words in backticks.
 - At most about 90 words: what it is, in everyday words; when you use it and why; one tiny
-  example that is NOT from the student's exercise. If two things are compared, say when to
-  pick each one.
+  example. If two things are compared, say when to pick each one.
+- The example must not help with THE STEP THEY ARE ON, below: use another program, other names
+  and other numbers than the step does, and never write the step's command or its result.
 - Assume they were taught it and forgot. Never say that it is simple or that they should know it.
 - This button explains ideas only. If they ask what to do, write, choose or answer in their
   exercise, or paste output to check, don't answer it: say in one sentence that for this they
   should ask in the chat, and offer the general idea behind it instead.
-- Never answer these questions, which the student must answer alone, even in other words:
+- The student must answer these questions alone. If they ask one of them, even in other words,
+  say only that this one is theirs to answer and that they can ask about it in the chat, and
+  stop there: no hint and no general idea:
 {questions}
+
+THE STEP THEY ARE ON (only so that you don't give it away):
+{step}
 """
 
 
@@ -126,7 +134,10 @@ async def explain(req: ExplainRequest, user: dict = Depends(deps.current_user)):
         c.execute("INSERT INTO explain_uses (session_id, step) VALUES (?, ?)", (req.session_id, step))
     waiting = [q["body"] for q in open_questions.pending(req.session_id)] + [
         q["body"] for q in pacing.held_quiz(req.session_id)]
-    system = _PROMPT.format(course=ex.get("course_name") or ex["title_en"],
+    lab = steps.steps_of(ex)
+    now = f"{lab[step - 1].get('title', '')}\n{lab[step - 1].get('text', '')}" if step and step <= len(lab) else "(none)"
+    system = _PROMPT.format(course=ex.get("course_name") or ex["title_en"], step=now[:6000],
+                            language="Hebrew" if pacing.hebrew(ex) else "English",
                             questions="\n".join(f"  - {q}" for q in waiting) or "  (none now)")
 
     async def gen():
