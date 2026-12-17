@@ -1,13 +1,17 @@
 """Teacher-in-the-loop review queue.
 
 Toggle `review_mode` on; every student /ask is held in `pending_reviews` and
-shown to the teacher at once, with its answers drafted meanwhile, one model
-call each, all at the same time (table review_answers). Which ones is a setting
-(review_slots), three by default, since each costs tokens: the Socratic levels
-(nudge, normal, more), a direct one and the full answer (slot 'full': code and
-all) by the default model, and an answer by the best model (slot 'best',
-CLAUDE_BEST_MODEL, Opus; its level is a setting, direct by default). The teacher
-can have any of the others drafted for one question. Beside them the card offers
+shown to the teacher at once, with its answers drafted meanwhile, all at the same
+time (table review_answers). Which ones is a setting (review_slots), since each
+costs tokens. Four by default: a hint and a direct answer, each as a short text
+and a long one (slots nudge, nudge_long, direct, direct_long). The two lengths of
+a pair are written together, in one model call, and the teacher can send either
+one or both. The hints are written by the default model, the direct answers by
+the best one (CLAUDE_BEST_MODEL, Opus) unless review_direct_by says otherwise.
+The other answers: the Socratic levels 'normal' and 'more', the full answer (slot
+'full': code and all), and an extra answer by the best model (slot 'best'; its
+level is a setting, direct by default), one call each. The teacher can have any
+of them drafted for one question. Beside them the card offers
 what the exercise package already says (slot 'exact': the model answer of the
 question the student was asked, the step's solution, its correct result), which
 costs no tokens. Each answer is in English and Hebrew. The
@@ -45,8 +49,10 @@ quickest) also names the question's language and translates it
 
 Settings (system_settings, GET/POST /api/reviews/config):
   review_translate_to   he | en | off
-  review_slots          the answers to draft, comma-separated (DRAFT_SLOTS); default nudge, more
-                        and best (direct when there is no key for the best model); "" = none
+  review_slots          the answers to draft, comma-separated (SLOTS); default nudge, nudge_long,
+                        direct and direct_long; "" = none
+  review_direct_by      best | default: the model that writes the direct answers (default best,
+                        when there is a key for it)
   review_best_level     nudge | normal | more | direct (default direct)
   review_save_to_bank   on | off: the "save to the question bank" box's default (on)
 """
@@ -76,10 +82,13 @@ router = APIRouter()
 LEVELS = ("nudge", "normal", "more", "direct")
 BEST_SLOT = "best"
 FULL_SLOT = tutor.FULL
-SLOTS = (*LEVELS, FULL_SLOT, BEST_SLOT)
-# What most of the answers sent in class were (November and December 2026): the best
-# model's direct answer, "more" and a nudge.
-DEFAULT_SLOTS = ("nudge", "more", BEST_SLOT)
+# The long text of a level -> the level. Each pair (short, long) is one model call.
+LONG_SLOTS = {long: level for level, long in tutor.LONG.items()}
+SLOTS = ("nudge", "nudge_long", "normal", "more", "direct", "direct_long", FULL_SLOT, BEST_SLOT)
+# A hint and a direct answer, each short and long (the lecturer, 17.12.2026: three
+# drafts of one length each came out too short and too much alike).
+DEFAULT_SLOTS = ("nudge", "nudge_long", "direct", "direct_long")
+Slot = Literal["nudge", "nudge_long", "normal", "more", "direct", "direct_long", "full", "best"]
 ANSWER_STATUSES = ("drafting", "ready", "failed", "replaced")
 
 # One event per pending review id. The /ask handler awaits the event; the
@@ -271,16 +280,31 @@ def chosen_slots() -> list[str]:
     """The answers the teacher wants drafted for each question, in SLOTS order
     (best included even when it isn't available: see plan_slots)."""
     stored = _setting("review_slots")
-    if stored is None:
-        # Before review_slots there was only a switch for the best model's answer.
-        default = DEFAULT_SLOTS if _setting("review_best_answer") != "off" else ("nudge", "more", "direct")
-        return [s for s in SLOTS if s in default]
-    wanted = stored.split(",")
+    wanted = DEFAULT_SLOTS if stored is None else stored.split(",")
     return [s for s in SLOTS if s in wanted]
 
 
 def set_slots(slots: list[str]) -> None:
     _set_setting("review_slots", ",".join(s for s in SLOTS if s in slots))
+
+
+def direct_by() -> str:
+    """Who writes the direct answers: 'best' (CLAUDE_BEST_MODEL) or 'default'."""
+    stored = _setting("review_direct_by")
+    if stored in ("best", "default"):
+        return stored
+    # Before review_direct_by there was only a switch for the best model's extra answer.
+    return "default" if _setting("review_best_answer") == "off" else "best"
+
+
+def planned(slot: str) -> dict[str, Any]:
+    """The row of one answer to draft: {slot, level, model} (model None: the default one)."""
+    best = best_answer()
+    if slot == BEST_SLOT:
+        return {"slot": slot, "level": best["level"], "model": best["model"]}
+    level = LONG_SLOTS.get(slot, slot)
+    by_best = level == "direct" and direct_by() == "best" and best["available"]
+    return {"slot": slot, "level": level, "model": best["model"] if by_best else None}
 
 
 def save_to_bank_default() -> bool:
@@ -291,12 +315,11 @@ def plan_slots() -> list[dict[str, Any]]:
     """The answers to draft for a new question (chosen_slots). Without a key for
     the best model, its place is taken by the default model at the same level."""
     best = best_answer()
-    out: list[dict[str, Any]] = []
-    for s in chosen_slots():
-        if s != BEST_SLOT:
-            out.append({"slot": s, "level": s, "model": None})
-        elif best["available"]:
-            out.append({"slot": BEST_SLOT, "level": best["level"], "model": best["model"]})
+    out = [planned(s) for s in chosen_slots() if s != BEST_SLOT]
+    # The extra answer, unless the best model already writes the one at that level.
+    if BEST_SLOT in chosen_slots() and best["available"] and not any(
+            (x["level"], x["model"]) == (best["level"], best["model"]) for x in out):
+        out.append(planned(BEST_SLOT))
     if BEST_SLOT in chosen_slots() and not best["available"] and best["level"] not in {x["slot"] for x in out}:
         out.append({"slot": best["level"], "level": best["level"], "model": None})
     return out
@@ -368,12 +391,30 @@ def _pending_answer_rows(review_id: int) -> list[dict[str, Any]]:
 _TASKS: set[asyncio.Task] = set()
 
 
+def _in_pairs(rows: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """The rows, grouped by model call: the short and the long text of a level that
+    the same model writes go together ([short, long]); every other row is alone."""
+    by_slot = {r["slot"]: r for r in rows}
+    out, done = [], set()
+    for r in rows:
+        if r["slot"] in done:
+            continue
+        level = LONG_SLOTS.get(r["slot"], r["slot"])
+        short, long = by_slot.get(level), by_slot.get(tutor.LONG.get(level, ""))
+        if short and long and (short.get("model") or None) == (long.get("model") or None):
+            out.append([short, long])
+            done |= {short["slot"], long["slot"]}
+        else:
+            out.append([r])
+    return out
+
+
 def start_drafting(review_id: int, session: dict[str, Any], system_prompt: str, question: str,
                    rows: Optional[list[dict[str, Any]]] = None) -> list[asyncio.Task]:
     """Draft every answer row of the question still 'drafting' (or `rows`),
-    one task each, all at once. Each task stores its answer the moment it is
-    done, so the queue shows it while the others are still being written.
-    Call from the event loop."""
+    one task for each model call (_in_pairs), all at once. Each task stores its
+    answers the moment it is done, so the queue shows them while the others are
+    still being written. Call from the event loop."""
     if rows is None:
         rows = _pending_answer_rows(review_id)
     try:
@@ -383,31 +424,38 @@ def start_drafting(review_id: int, session: dict[str, Any], system_prompt: str, 
     tasks = []
     # The quickest draft (nudge) also names the question's language and translates it.
     translator = next((r["id"] for r in rows if r["slot"] == "nudge"), rows[0]["id"] if rows else None)
-    for r in rows:
-        t = asyncio.create_task(_draft_one(review_id, r, system_prompt, session["id"], question, course,
-                                           translate=r["id"] == translator))
+    for group in _in_pairs(rows):
+        t = asyncio.create_task(_draft(review_id, group, system_prompt, session["id"], question, course,
+                                       translate=any(r["id"] == translator for r in group)))
         _TASKS.add(t)
         t.add_done_callback(_TASKS.discard)
         tasks.append(t)
     return tasks
 
 
-async def _draft_one(review_id: int, row: dict[str, Any], system_prompt: str, session_id: str,
-                     question: str, course: str, translate: bool) -> None:
+async def _draft(review_id: int, rows: list[dict[str, Any]], system_prompt: str, session_id: str,
+                 question: str, course: str, translate: bool) -> None:
+    """One model call: the answer of one row, or the short and the long text of a pair."""
     started = time.monotonic()
+    row = rows[0]
     # The default model is named by its provider (None); any other is a Claude model by name.
     model = row.get("model") if row.get("model") != _model_name(None) else None
+    kind = row["level"] if row["slot"] == BEST_SLOT or len(rows) == 2 else row["slot"]
+    write = tutor.draft_pair if len(rows) == 2 else tutor.draft
     try:
-        out = await tutor.draft(system_prompt, session_id, question, row["level"], course=course, model=model,
-                                translate_to=translation_target() if translate else None)
+        out = await write(system_prompt, session_id, question, kind, course=course, model=model,
+                          translate_to=translation_target() if translate else None)
     except Exception as e:  # the model, the network, a schema mismatch: the row says so
         log.warning("review %s: drafting %s with %s failed: %s", review_id, row["slot"], row.get("model"), e)
         with db.conn() as c:
-            c.execute("UPDATE review_answers SET status = 'failed', error = ?, seconds = ?, ready_at = strftime('%Y-%m-%d %H:%M:%f', 'now') "
-                      "WHERE id = ? AND status = 'drafting'",
-                      (str(e)[:500] or type(e).__name__, round(time.monotonic() - started, 1), row["id"]))
+            c.executemany(
+                "UPDATE review_answers SET status = 'failed', error = ?, seconds = ?, "
+                "ready_at = strftime('%Y-%m-%d %H:%M:%f', 'now') WHERE id = ? AND status = 'drafting'",
+                [(str(e)[:500] or type(e).__name__, round(time.monotonic() - started, 1), r["id"]) for r in rows])
         return
-    answer_ready(review_id, row, out, time.monotonic() - started)
+    took = time.monotonic() - started
+    for r, text in zip(rows, (out["short"], out["long"]) if len(rows) == 2 else (out,)):
+        answer_ready(review_id, r, {"model": out.get("model"), **text}, took)
     if translate:
         lang, translation, to = _translation(question, out)
         with db.conn() as c:
@@ -482,7 +530,7 @@ def model_of(review_id: int) -> Optional[str]:
         if slot == "own":
             return None
         a = c.execute("SELECT model FROM review_answers WHERE review_id = ? AND slot = ? AND status = 'ready' "
-                      "ORDER BY id DESC LIMIT 1", (review_id, slot)).fetchone()
+                      "ORDER BY id DESC LIMIT 1", (review_id, slot.split("+")[0])).fetchone()
     return a["model"] if a else row["model"]
 
 
@@ -516,6 +564,9 @@ def review_config(teacher: dict = Depends(deps.require_teacher)):
         "best_answer": best_answer(),
         # The answers drafted for each question, of all those that can be.
         "slots": [x["slot"] for x in plan_slots()],
+        # The model that writes the direct answers, and the name of the default one.
+        "direct_by": direct_by(),
+        "default_label": student_llm.model_label(_model_name(None)),
         "save_to_bank": save_to_bank_default(),
         "class_minutes": broadcast.active_minutes(),
     }
@@ -525,7 +576,8 @@ class ReviewConfigRequest(BaseModel):
     translate_to: Optional[Literal["he", "en", "off"]] = None
     best_answer: Optional[bool] = None
     best_level: Optional[Literal["nudge", "normal", "more", "direct"]] = None
-    slots: Optional[list[Literal["nudge", "normal", "more", "direct", "full", "best"]]] = None
+    slots: Optional[list[Slot]] = None
+    direct_by: Optional[Literal["best", "default"]] = None
     save_to_bank: Optional[bool] = None
 
 
@@ -538,6 +590,8 @@ def set_review_config(req: ReviewConfigRequest, teacher: dict = Depends(deps.req
         set_slots(list(req.slots))
     if req.best_answer is not None:
         set_slots([*[s for s in chosen_slots() if s != BEST_SLOT], *([BEST_SLOT] if req.best_answer else [])])
+    if req.direct_by is not None:
+        _set_setting("review_direct_by", req.direct_by)
     if req.best_level is not None:
         _set_setting("review_best_level", req.best_level)
     if req.save_to_bank is not None:
@@ -636,8 +690,7 @@ def pending_reviews(teacher: dict = Depends(deps.require_teacher)):
 
 
 class SelectRequest(BaseModel):
-    # A drafted answer's slot ('nudge' | 'normal' | 'more' | 'direct' | 'full' | 'best'),
-    # 'bank' (the question bank's answer; `text` then carries it), 'own' (the
+    # A drafted answer's slot (SLOTS), 'bank' (the question bank's answer; `text` then carries it), 'own' (the
     # teacher's own text in `text`), or 'exact' (the package's own answer in `text`,
     # `exact_kind` says which: recorded as an answer the student was given).
     chosen: str = Field(max_length=16)
@@ -645,6 +698,10 @@ class SelectRequest(BaseModel):
     # The exact text to send the student (the teacher-edited box content). When
     # omitted, the stored answer for (chosen, lang) is used as-is.
     text: Optional[str] = None
+    # A second drafted answer to send right after it, in the same message (the long text
+    # after the short one), and its exact text as for `text`.
+    also: Optional[Slot] = None
+    also_text: Optional[str] = None
     exact_kind: Optional[Literal["question", "solution", "result"]] = None
     # Save the answer into the exercise's question bank (backend/bank.py). For
     # 'bank' and 'own', `level` says which level it is saved as (default normal).
@@ -670,6 +727,17 @@ def _answer_for(review_id: int, slot: str, lang: str) -> tuple[str, Optional[str
     return a["level"], text, a["model"]
 
 
+def both(short: str, long: str, lang: str) -> str:
+    """Two answers in one message: the short one, and the long one under a heading."""
+    return f"{short}\n\n**{'הסבר מורחב' if lang == 'he' else 'In more detail'}**\n\n{long}"
+
+
+def _bank_level(level: str, slot: str) -> str:
+    """The question bank has four levels and no lengths: a long hint (alone or after the
+    short one) is kept as its most helpful hint, 'more'; a direct answer is 'direct'."""
+    return "more" if level == "nudge" and "nudge_long" in slot.split("+") else level
+
+
 @router.post("/reviews/{review_id}/select")
 def select_variant(review_id: int, req: SelectRequest, teacher: dict = Depends(deps.require_teacher)):
     r = _row(review_id)
@@ -687,24 +755,34 @@ def select_variant(review_id: int, req: SelectRequest, teacher: dict = Depends(d
     final = (req.text or "").strip() or (stored or "").strip()
     if not final:
         raise HTTPException(422, "Nothing to send (empty answer)")
+    slot = req.chosen
+    if req.also:
+        if req.also == req.chosen:
+            raise HTTPException(422, "`also` is the same answer again")
+        more = (req.also_text or "").strip() or (_answer_for(review_id, req.also, req.lang)[1] or "").strip()
+        if not more:
+            raise HTTPException(422, "Nothing to send (empty answer)")
+        final = both(final, more, req.lang)
+        slot = f"{req.chosen}+{req.also}"
     live = _decide(review_id, "UPDATE pending_reviews SET status='answered', chosen_level=?, chosen_slot=?, "
                    "chosen_lang=?, final_text=?, answered_at=CURRENT_TIMESTAMP",
-                   (level, req.chosen, req.lang, final))
+                   (level, slot, req.lang, final))
     if not live:
         deliver_late(review_id)
-    if req.chosen in ("exact", FULL_SLOT):
+    given = FULL_SLOT in (req.chosen, req.also) or req.chosen == "exact"  # the answer itself
+    if given:
         _note_given(r, req, final, teacher)
-    out: dict[str, Any] = {"ok": True, "chosen": req.chosen, "lang": req.lang,
+    out: dict[str, Any] = {"ok": True, "chosen": slot, "lang": req.lang,
                            "delivered": "now" if live else "later", "saved_to_bank": False, "sent_to_class": 0}
     # The answer itself never goes into the bank: from there it could reach a student who
     # only asked something similar. (It is in the package already, or one click away.)
-    if req.save_to_bank and req.chosen not in ("exact", FULL_SLOT):
+    if req.save_to_bank and not given:
         try:
             ex = exercises.get(r["exercise"])
             step = steps.current_step(r["session_id"]) if steps.steps_of(ex) else None
             match = json.loads(r["bank_match"]) if r["bank_match"] else None
             bank.save_answer(r["exercise"], r["question"],
-                             level if level in LEVELS else (req.level or "normal"), req.lang, final,
+                             _bank_level(level, slot) if level in LEVELS else (req.level or "normal"), req.lang, final,
                              step=step, model=model if req.chosen in SLOTS else req.chosen,
                              # The bank's own answer, sent again: it goes back into that entry.
                              merge_into=match["id"] if req.chosen == "bank" and match else None)
@@ -894,7 +972,7 @@ class RegenerateRequest(BaseModel):
     model: Optional[Literal["strong", "best"]] = None
     # Which answers: default the ones on the card (with a model), or the failed ones (without).
     # One that isn't on the card is drafted for this question only.
-    slots: Optional[list[Literal["nudge", "normal", "more", "direct", "full", "best"]]] = None
+    slots: Optional[list[Slot]] = None
 
 
 @router.post("/reviews/{review_id}/regenerate")
@@ -927,19 +1005,16 @@ async def regenerate(review_id: int, req: RegenerateRequest, teacher: dict = Dep
         wanted = [s for s in req.slots if s not in busy]
     elif model:
         shown = {a["slot"] for a in finished if a["slot"] != BEST_SLOT}
-        wanted = [s for s in SLOTS if s in (shown or LEVELS) and s not in busy and s != BEST_SLOT]
+        wanted = [s for s in SLOTS if s in (shown or DEFAULT_SLOTS) and s not in busy and s != BEST_SLOT]
     else:
         wanted = [a["slot"] for a in finished if a["status"] == "failed" and a["slot"] not in busy]
     if not wanted:
         raise HTTPException(409, "Nothing to draft again (still drafting, or no failed answer).")
-    best = best_answer()
-    if BEST_SLOT in wanted and not best["available"]:
+    if BEST_SLOT in wanted and not best_answer()["available"]:
         raise HTTPException(400, "That model isn't configured (ANTHROPIC_API_KEY, CLAUDE_BEST_MODEL).")
-    slots = []
-    for s in wanted:
-        level = best["level"] if s == BEST_SLOT else s
-        own = best["model"] if s == BEST_SLOT else None
-        slots.append({"slot": s, "level": level, "model": model or own})
+    slots = [planned(s) for s in wanted]
+    if model:
+        slots = [{**s, "model": model} for s in slots]
     with db.conn() as c:
         c.execute("UPDATE review_answers SET status = 'replaced' WHERE review_id = ? AND slot IN (%s) "
                   "AND status IN ('ready', 'failed')" % ",".join("?" * len(wanted)), (review_id, *wanted))

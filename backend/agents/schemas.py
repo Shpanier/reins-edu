@@ -26,6 +26,27 @@ class Answer(BaseModel):
     )
 
 
+class AnswerPair(BaseModel):
+    """Two texts with the same answer, a short one and a long one, each in both
+    languages (backend/agents/tutor.py, draft_pair). The question's language and
+    translation are as in Answer."""
+    short_en: str = Field(description="The SHORT text in English")
+    short_he: str = Field(description="The SHORT text in Hebrew (keep code identifiers in Latin letters)")
+    long_en: str = Field(description="The LONG text in English: complete in itself, with more than the short one")
+    long_he: str = Field(description="The LONG text in Hebrew: complete in itself, with more than the short one "
+                                     "(keep code identifiers in Latin letters)")
+    question_lang: str = Field(
+        default="",
+        description="ISO 639-1 code of the language the student's latest question is written in "
+                    "(ignore code identifiers), e.g. he, en, ar, ru",
+    )
+    question_translation: str = Field(
+        default="",
+        description="The student's latest question translated as the instructions say; "
+                    "empty when the instructions ask for no translation",
+    )
+
+
 class ProbeItem(BaseModel):
     kind: str = Field(
         description="One of: Trace, Why, Counterfactual, Failure-mode, Bug-localization"

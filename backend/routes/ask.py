@@ -146,7 +146,12 @@ async def ask(req: AskRequest, request: Request, user: dict = Depends(deps.curre
     if bank.AUTO_ANSWER:
         match = bank.match_for_session(req.session_id, req.message)
         if match and match["score"] >= bank.AUTO_THRESHOLD:
-            answer = match["answers"].get("normal") or next(iter(match["answers"].values()))
+            # A direct answer can say what the exercise wants found (a planned failure's cause):
+            # the lecturer sent it to one student, and it never goes out by itself.
+            answer = next((match["answers"][k] for k in ("normal", "more", "nudge") if k in match["answers"]), None)
+        else:
+            answer = None
+        if answer:
             text = answer[textutil.detect_lang(req.message)]
             _save_reply(req.session_id, s["mode"], text, model="bank")
             return StreamingResponse(_stream(text), media_type="text/plain",

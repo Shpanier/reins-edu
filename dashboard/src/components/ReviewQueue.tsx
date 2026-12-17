@@ -20,7 +20,22 @@ import { AnsweredRecently } from "./AnsweredRecently";
 
 const LEVELS: AnswerLevel[] = ["nudge", "normal", "more", "direct"];
 /** Every answer that can be drafted for a question; the settings say which are, and the card offers the rest. */
-const DRAFTS: AnswerSlot[] = [...LEVELS, "full", "best"];
+const DRAFTS: AnswerSlot[] = ["nudge", "nudge_long", "direct", "direct_long", "normal", "more", "full", "best"];
+/** A hint and a direct answer come as a short and a long text, written together: one block of the card. */
+const PAIRS: { level: AnswerLevel; long: AnswerSlot; note: StringKey; send: StringKey; sendAll: StringKey }[] = [
+  { level: "nudge", long: "nudge_long", note: "reviewPairNudgeNote", send: "reviewSendBothNudge", sendAll: "reviewSendBothNudgeAll" },
+  { level: "direct", long: "direct_long", note: "reviewPairDirectNote", send: "reviewSendBothDirect", sendAll: "reviewSendBothDirectAll" },
+];
+const SLOT_LABEL: Record<Exclude<AnswerSlot, "best">, StringKey> = {
+  nudge: "reviewSlotNudge", nudge_long: "reviewSlotNudgeLong", direct: "reviewSlotDirect", direct_long: "reviewSlotDirectLong",
+  normal: "normal", more: "more", full: "full",
+};
+const SLOT_HELP: Record<Exclude<AnswerSlot, "best">, StringKey> = {
+  nudge: "reviewLevelHelpNudge", nudge_long: "reviewLevelHelpNudgeLong", direct: "reviewLevelHelpDirect",
+  direct_long: "reviewLevelHelpDirectLong", normal: "reviewLevelHelpNormal", more: "reviewLevelHelpMore", full: "reviewLevelHelpFull",
+};
+const levelOf = (s: Exclude<AnswerSlot, "best">): DraftLevel => (s === "nudge_long" ? "nudge" : s === "direct_long" ? "direct" : s);
+const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
 const EXACT_LABEL: Record<ExactAnswer["kind"], StringKey> = {
   question: "reviewExactQuestion", solution: "reviewExactSolution", result: "reviewExactResult",
 };
@@ -163,7 +178,12 @@ interface RowSpec {
   level?: AnswerLevel;
   /** Which of the package's own answers (chosen "exact"). */
   exact?: ExactAnswer;
+  /** One half of a pair: how long it is, beside its label. */
+  words?: boolean;
 }
+
+/** A second answer, sent in the same message right after the first (the long text after the short one). */
+interface Also { slot: AnswerSlot; text: string }
 
 /** The desk: everything that waits for the lecturer in the followed exercise,
  *  as a list on one side (students' questions, and the steps and quiz answers
@@ -372,7 +392,7 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
   };
 
   const pick = async (r: PendingReview, rowKey: string, chosen: Chosen, l: Lang, text: string, toClass = false,
-                      level?: AnswerLevel, exact?: ExactAnswer) => {
+                      level?: AnswerLevel, exact?: ExactAnswer, also?: Also) => {
     markBusy(r.id, toClass ? `${rowKey}:all` : rowKey);
     try {
       const res = await api.selectReview(r.id, chosen, l, text, {
@@ -380,6 +400,7 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
         send_to_class: toClass,
         ...(level ? { level } : {}),
         ...(exact ? { exact_kind: exact.kind } : {}),
+        ...(also ? { also: also.slot, also_text: also.text } : {}),
       });
       settle(r.id);
       report(r, res);
@@ -392,7 +413,7 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
   };
 
   const askAll = async (r: PendingReview, rowKey: string, chosen: Chosen, l: Lang, text: string,
-                        level?: AnswerLevel, exact?: ExactAnswer) => {
+                        level?: AnswerLevel, exact?: ExactAnswer, also?: Also) => {
     markBusy(r.id, `${rowKey}:all`);
     let count: number | null = null;
     try {
@@ -405,7 +426,7 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
     const body = count === null ? t("reviewSendAllUnknown")
       : count > 0 ? t("reviewSendAllConfirm", { n: count }) : t("reviewSendAllNone");
     if (!(await confirm({ title: t("reviewSendAllTitle"), body, confirmLabel: t("reviewSendAll") }))) return;
-    await pick(r, rowKey, chosen, l, text, true, level, exact);
+    await pick(r, rowKey, chosen, l, text, true, level, exact, also);
   };
 
   const redo = async (r: PendingReview, m?: RegenModel, slots?: AnswerSlot[]) => {
@@ -414,7 +435,7 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
     try {
       const fresh = await api.regenerateReview(r.id, m?.key, slots);
       // The rows drafted again show the new drafts, not the lecturer's edit of the old ones.
-      clearEdits(r.id, slots ?? (m ? LEVELS : []));
+      clearEdits(r.id, slots ?? (m ? DRAFTS.filter((s) => s !== "best") : []));
       actionSeq.current += 1;
       setPending((p) => p.map((x) => (x.id === r.id ? fresh : x)));
     } catch (e) {
@@ -423,6 +444,12 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
       markBusy(r.id, null);
     }
   };
+
+  const best = cfg?.best_answer;
+  // The best model already writes the direct answers: an extra direct answer by it would be the same one again.
+  const sameAsDirect = cfg?.direct_by === "best" && best?.level === "direct";
+  const slotName = (s: AnswerSlot, level?: DraftLevel) =>
+    s === "best" ? (level ? t(level) : best?.label ?? "Opus") : t(SLOT_LABEL[s]);
 
   /** One answer, a full-width row: what it is, the text to edit, and the ways to send it. */
   const answerRow = (r: PendingReview, row: RowSpec) => {
@@ -435,6 +462,7 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
         <div className="vc-review-row__head">
           <span className="vc-review-row__label" title={row.help}>{row.label}</span>
           {row.meta}
+          {row.words && <span className="vc-review-row__meta">{t("reviewWords", { n: wordCount(value) })}</span>}
           {edited && <span className="vc-badge vc-badge--warning">{t("edited")}</span>}
         </div>
         {row.sub}
@@ -462,6 +490,45 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
     );
   };
 
+  /** The short and the long text of one level, as a block: each can be sent alone, or both in one message. */
+  const pairBlock = (r: PendingReview, p: (typeof PAIRS)[number], short: ReviewAnswer, long: ReviewAnswer) => {
+    const l = langOf(r);
+    const doing = busy[r.id];
+    const half = (a: ReviewAnswer): RowSpec => ({
+      k: editKey(r.id, a.slot, l), chosen: a.slot, l, tone: "level", words: true,
+      label: t(SLOT_LABEL[a.slot as Exclude<AnswerSlot, "best">]), name: t(SLOT_LABEL[a.slot as Exclude<AnswerSlot, "best">]),
+      help: t(SLOT_HELP[a.slot as Exclude<AnswerSlot, "best">]), original: answerText(a, l),
+    });
+    const a = half(short), b = half(long);
+    const textA = edits[a.k] ?? a.original, textB = edits[b.k] ?? b.original;
+    const key = `${r.id}:both.${p.level}:${l}`;
+    const off = !!doing || !textA.trim() || !textB.trim();
+    const also: Also = { slot: long.slot, text: textB };
+    const meta = [short.label ?? modelLabel(short.model), short.seconds != null ? t("reviewSeconds", { s: short.seconds }) : null]
+      .filter(Boolean).join(" · ");
+    return (
+      <section key={p.level} className="vc-review-pair" data-level={p.level} aria-label={t(p.level)}>
+        <div className="vc-review-row__head">
+          <span className="vc-review-row__label"><Pips level={p.level} /> {t(p.level)}</span>
+          <span className="vc-review-row__meta">{t(p.note)}</span>
+          <span className="vc-review-row__meta u-push">{meta}</span>
+        </div>
+        {answerRow(r, a)}
+        {answerRow(r, b)}
+        <div className="vc-review-row__actions vc-review-pair__both">
+          <Button size="sm" variant="brand-soft" icon={<Send />} busy={doing === key} disabled={off} title={t("reviewSendBothTitle")}
+                  onClick={() => pick(r, key, short.slot, l, textA, false, undefined, undefined, also)}>
+            {doing === key ? t("sending") : t(p.send)}
+          </Button>
+          <Button size="sm" icon={<Megaphone />} busy={doing === `${key}:all`} disabled={off} title={t("reviewSendAllTitle")}
+                  onClick={() => askAll(r, key, short.slot, l, textA, undefined, undefined, also)}>
+            {t(p.sendAll)}
+          </Button>
+        </div>
+      </section>
+    );
+  };
+
   const card = (r: PendingReview) => {
     const l = langOf(r);
     const doing = busy[r.id];
@@ -471,7 +538,17 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
     const bLevels = bank ? bankLevels(bank) : [];
     const bLevel = bankLevel[r.id] ?? (bLevels.includes("normal") ? "normal" : bLevels[0]);
     const bOriginal = bank && bLevel ? bank.answers[bLevel]?.[l] ?? "" : "";
-    const draftingList = r.drafting.map((d) => `${t(d.level)} (${d.label ?? modelLabel(d.model)})`).join(", ");
+    const draftingList = r.drafting.map((d) => `${slotName(d.slot, d.level)} (${d.label ?? modelLabel(d.model)})`).join(", ");
+    // The pairs whose two texts are here, in their own order (a hint, then a direct answer); the rest one by one.
+    const bySlot = new Map(ready.map((a) => [a.slot, a]));
+    const pairs = PAIRS.filter((p) => bySlot.has(p.level) && bySlot.has(p.long));
+    const paired = new Set<AnswerSlot>(pairs.flatMap((p) => [p.level, p.long]));
+    // A pair that failed is one call that failed: one row, and one click to try both again.
+    const failedRows = failed.filter((a) => !PAIRS.some((p) => p.long === a.slot && failed.some((x) => x.slot === p.level)));
+    const retrySlots = (a: ReviewAnswer): AnswerSlot[] => {
+      const p = PAIRS.find((x) => x.level === a.slot);
+      return p && failed.some((x) => x.slot === p.long) ? [a.slot, p.long] : [a.slot];
+    };
     const tell = notify[r.id] ?? !r.looks_like_noise;
     const save = saveBank[r.id] ?? cfg?.save_to_bank ?? true;
     const status = r.step ? STEP_STATUS[r.step.status] : null;
@@ -479,8 +556,7 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
     const exact = exactList.find((x) => x.kind === exactOpen[r.id]) ?? null;
     // The answers that can be drafted and aren't on the card: one click each, for this question only.
     const onCard = new Set([...r.answers, ...r.drafting].map((a) => a.slot));
-    const offer = DRAFTS.filter((s) => !onCard.has(s) && (s !== "best" || cfg?.best_answer.available));
-    const slotName = (s: AnswerSlot) => (s === "best" ? cfg?.best_answer.label ?? "Opus" : t(s));
+    const offer = DRAFTS.filter((s) => !onCard.has(s) && (s !== "best" || (cfg?.best_answer.available && !sameAsDirect)));
 
     return (
       <article key={r.id} className="vc-review-card" data-notify-key={`question:${r.id}`} aria-label={`${r.username}: ${plain(r.question).slice(0, 80)}`}>
@@ -633,16 +709,19 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
             original: bOriginal,
           })}
 
-          {/* The finished answers, each a row, the first that finished on top. */}
-          {ready.map((a) => {
+          {/* A hint and a direct answer, each a short and a long text. */}
+          {pairs.map((p) => pairBlock(r, p, bySlot.get(p.level)!, bySlot.get(p.long)!))}
+
+          {/* The other finished answers, each a row, the first that finished on top. */}
+          {ready.filter((a) => !paired.has(a.slot)).map((a) => {
             const by = a.label ?? modelLabel(a.model);
             const meta = [a.slot === "best" ? null : by, a.seconds != null ? t("reviewSeconds", { s: a.seconds }) : null]
               .filter(Boolean).join(" · ");
             return answerRow(r, {
               k: editKey(r.id, a.slot, l), chosen: a.slot, l, tone: a.slot === "best" ? "best" : "level",
-              label: <><Pips level={a.level} /> {t(a.level)}</>,
-              name: a.slot === "best" ? `${t(a.level)} (${t("reviewExtraBy", { m: by })})` : t(a.level),
-              help: a.slot === "best" ? `${t(LEVEL_HELP[a.level])} ${t("reviewLevelHelpBest")}` : t(LEVEL_HELP[a.level]),
+              label: <><Pips level={a.level} /> {a.slot === "best" ? t(a.level) : slotName(a.slot)}</>,
+              name: a.slot === "best" ? `${t(a.level)} (${t("reviewExtraBy", { m: by })})` : slotName(a.slot),
+              help: a.slot === "best" ? `${t(LEVEL_HELP[a.level])} ${t("reviewLevelHelpBest")}` : t(SLOT_HELP[a.slot]),
               meta: (
                 <>
                   {a.slot === "best" && (
@@ -655,7 +734,7 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
             });
           })}
 
-          {failed.map((a) => (
+          {failedRows.map((a) => (
             <div key={`${a.slot}-failed`} className="vc-review-row" data-tone="failed">
               <div className="vc-review-row__head">
                 <span className="vc-review-row__label" title={t(LEVEL_HELP[a.level])}><Pips level={a.level} /> {t(a.level)}</span>
@@ -664,8 +743,8 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
                     <Sparkles aria-hidden="true" /> {t("reviewExtraBy", { m: a.label ?? modelLabel(a.model) })}
                   </span>
                 )}
-                <Button size="sm" icon={<RotateCcw />} className="u-push" busy={doing === `retry:${a.slot}`}
-                        disabled={!!doing} onClick={() => redo(r, undefined, [a.slot])}>
+                <Button size="sm" icon={<RotateCcw />} className="u-push" busy={doing === `retry:${retrySlots(a).join(",")}`}
+                        disabled={!!doing} onClick={() => redo(r, undefined, retrySlots(a))}>
                   {t("reviewRetry")}
                 </Button>
               </div>
@@ -686,9 +765,9 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
             <div className="vc-review-more">
               <span className="vc-review-more__label">{t("reviewDraftAlso")}</span>
               {offer.map((s) => (
-                <Button key={s} size="sm" variant="quiet" icon={s === "best" ? <Sparkles /> : <Pips level={s} />}
+                <Button key={s} size="sm" variant="quiet" icon={s === "best" ? <Sparkles /> : <Pips level={levelOf(s)} />}
                         busy={doing === `retry:${s}`} disabled={!!doing}
-                        title={s === "best" ? t("reviewLevelHelpBest") : t(LEVEL_HELP[s])}
+                        title={s === "best" ? t("reviewLevelHelpBest") : t(SLOT_HELP[s])}
                         onClick={() => redo(r, undefined, [s])}>
                   {slotName(s)}
                 </Button>
@@ -729,7 +808,6 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
     );
   };
 
-  const best = cfg?.best_answer;
   const questions = enabled ? pending : [];
   const total = questions.length + others.length;
   const listQuestions = show === "other" ? [] : questions;
@@ -820,15 +898,25 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
             </label>
             <fieldset className="vc-review-options__slots">
               <legend>{t("reviewSlots", { n: cfg.slots.length })}</legend>
-              {DRAFTS.filter((s) => s !== "best").map((s) => (
-                <span key={s} title={t(LEVEL_HELP[s as DraftLevel])}>
+              {DRAFTS.filter((s): s is Exclude<AnswerSlot, "best"> => s !== "best").map((s) => (
+                <span key={s} title={t(SLOT_HELP[s])}>
                   <Check checked={cfg.slots.includes(s)}
                          onChange={(v) => changeConfig({ slots: DRAFTS.filter((x) => (x === s ? v : cfg.slots.includes(x))) })}>
-                    {t(s as DraftLevel)}
+                    {slotName(s)}
                   </Check>
                 </span>
               ))}
             </fieldset>
+            {best?.available && (
+              <label className="vc-review-options__item">
+                <span>{t("reviewDirectBy")}</span>
+                <Select small inline value={cfg.direct_by}
+                        onChange={(e) => changeConfig({ direct_by: e.target.value as ReviewConfig["direct_by"] })}>
+                  <option value="best">{best.label ?? modelLabel(best.model)}</option>
+                  <option value="default">{cfg.default_label}</option>
+                </Select>
+              </label>
+            )}
             {best && (best.available ? (
               <span className="vc-review-options__item">
                 <Check checked={best.enabled} onChange={(v) => changeConfig({ best_answer: v })}>
