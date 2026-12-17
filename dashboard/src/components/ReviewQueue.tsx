@@ -19,12 +19,14 @@ import { SolutionView } from "./ExerciseFormModal";
 import { AnsweredRecently } from "./AnsweredRecently";
 
 const LEVELS: AnswerLevel[] = ["nudge", "normal", "more", "direct"];
-/** Every answer that can be drafted for a question; the settings say which are, and the card offers the rest. */
+/** Every answer that can be drafted for a question; the settings say which are, for every question. */
 const DRAFTS: AnswerSlot[] = ["nudge", "nudge_long", "direct", "direct_long", "normal", "more", "full", "best"];
+/** The ones a card has a button for, when they aren't on it: one click drafts that one, for that question only. */
+const OFFERED: Exclude<AnswerSlot, "best">[] = ["direct", "direct_long", "nudge", "nudge_long", "full"];
 /** A hint and a direct answer come as a short and a long text, written together: one block of the card. */
 const PAIRS: { level: AnswerLevel; long: AnswerSlot; note: StringKey; send: StringKey; sendAll: StringKey }[] = [
-  { level: "nudge", long: "nudge_long", note: "reviewPairNudgeNote", send: "reviewSendBothNudge", sendAll: "reviewSendBothNudgeAll" },
   { level: "direct", long: "direct_long", note: "reviewPairDirectNote", send: "reviewSendBothDirect", sendAll: "reviewSendBothDirectAll" },
+  { level: "nudge", long: "nudge_long", note: "reviewPairNudgeNote", send: "reviewSendBothNudge", sendAll: "reviewSendBothNudgeAll" },
 ];
 const SLOT_LABEL: Record<Exclude<AnswerSlot, "best">, StringKey> = {
   nudge: "reviewSlotNudge", nudge_long: "reviewSlotNudgeLong", direct: "reviewSlotDirect", direct_long: "reviewSlotDirectLong",
@@ -446,8 +448,6 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
   };
 
   const best = cfg?.best_answer;
-  // The best model already writes the direct answers: an extra direct answer by it would be the same one again.
-  const sameAsDirect = cfg?.direct_by === "best" && best?.level === "direct";
   const slotName = (s: AnswerSlot, level?: DraftLevel) =>
     s === "best" ? (level ? t(level) : best?.label ?? "Opus") : t(SLOT_LABEL[s]);
 
@@ -539,7 +539,7 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
     const bLevel = bankLevel[r.id] ?? (bLevels.includes("normal") ? "normal" : bLevels[0]);
     const bOriginal = bank && bLevel ? bank.answers[bLevel]?.[l] ?? "" : "";
     const draftingList = r.drafting.map((d) => `${slotName(d.slot, d.level)} (${d.label ?? modelLabel(d.model)})`).join(", ");
-    // The pairs whose two texts are here, in their own order (a hint, then a direct answer); the rest one by one.
+    // The pairs whose two texts are here, in their own order (the direct answer, then a hint); the rest one by one.
     const bySlot = new Map(ready.map((a) => [a.slot, a]));
     const pairs = PAIRS.filter((p) => bySlot.has(p.level) && bySlot.has(p.long));
     const paired = new Set<AnswerSlot>(pairs.flatMap((p) => [p.level, p.long]));
@@ -554,9 +554,9 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
     const status = r.step ? STEP_STATUS[r.step.status] : null;
     const exactList = r.exact ?? [];
     const exact = exactList.find((x) => x.kind === exactOpen[r.id]) ?? null;
-    // The answers that can be drafted and aren't on the card: one click each, for this question only.
+    // A button for each answer that isn't on the card.
     const onCard = new Set([...r.answers, ...r.drafting].map((a) => a.slot));
-    const offer = DRAFTS.filter((s) => !onCard.has(s) && (s !== "best" || (cfg?.best_answer.available && !sameAsDirect)));
+    const offer = OFFERED.filter((s) => !onCard.has(s));
 
     return (
       <article key={r.id} className="vc-review-card" data-notify-key={`question:${r.id}`} aria-label={`${r.username}: ${plain(r.question).slice(0, 80)}`}>
@@ -679,6 +679,21 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
           <Notice tone="danger"><DraftError what={t("regenFailed")} error={regenError[r.id]} /></Notice>
         )}
 
+        {/* More answers, one click each, for this question only: above the answers, so they are always in sight. */}
+        {offer.length > 0 && (
+          <div className="vc-review-more">
+            <span className="vc-review-more__label">{t("reviewDraftAlso")}</span>
+            {offer.map((s) => (
+              <Button key={s} size="sm" icon={<Pips level={levelOf(s)} />}
+                      busy={doing === `retry:${s}`} disabled={!!doing}
+                      title={t(SLOT_HELP[s])}
+                      onClick={() => redo(r, undefined, [s])}>
+                {s === "nudge_long" && bySlot.has("nudge") ? t("reviewExtendHint") : slotName(s)}
+              </Button>
+            ))}
+          </div>
+        )}
+
         <div className="vc-review-rows">
           {bank && bLevel && answerRow(r, {
             k: editKey(r.id, "bank", l, bLevel), chosen: "bank", l, tone: "bank", level: bLevel,
@@ -759,20 +774,6 @@ export function ReviewQueue({ exerciseId, onViewChat, onSendAnswer, others = [],
           )}
           {ready.length === 0 && r.drafting.length > 0 && !bank && (
             <div className="u-muted u-sm">{t("reviewNoAnswersYet")}</div>
-          )}
-
-          {offer.length > 0 && (
-            <div className="vc-review-more">
-              <span className="vc-review-more__label">{t("reviewDraftAlso")}</span>
-              {offer.map((s) => (
-                <Button key={s} size="sm" variant="quiet" icon={s === "best" ? <Sparkles /> : <Pips level={levelOf(s)} />}
-                        busy={doing === `retry:${s}`} disabled={!!doing}
-                        title={s === "best" ? t("reviewLevelHelpBest") : t(SLOT_HELP[s])}
-                        onClick={() => redo(r, undefined, [s])}>
-                  {slotName(s)}
-                </Button>
-              ))}
-            </div>
           )}
 
           {/* The answer itself, as the exercise has it: no model call. Folded until asked for. */}
