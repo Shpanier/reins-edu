@@ -113,26 +113,38 @@ send. A step or a quiz answer in the list opens where it is decided, under
    each cut to two lines (click one to see it whole), with a *Full chat*
    button that opens the whole chat. An exercise that keeps no transcript
    shows the model turns instead (`backend/whereabouts.py`).
-2. The backend drafts **the answers you chose** (three at first), one model call
-   each, all at the same time, each in English and Hebrew. *Review settings*,
-   at the top of the desk, says which; fewer answers cost fewer tokens:
-   - **Nudge** — one Socratic line, no answer
+2. The backend drafts **the answers you chose** (four at first), all at the
+   same time, each in English and Hebrew. *Review settings*, at the top of the
+   desk, says which; fewer answers cost fewer tokens. At first these are:
+   - **A hint, short and long** — the short one is a line or two; the long one
+     adds how to read what the student is looking at, the steps to find the
+     answer and how to know it was found. Neither says the answer.
+   - **A direct answer, short and long** — the short one says what is wrong and
+     what to do; the long one explains it: what happened and why, what to change
+     (before and after), how to check it, and one thing to remember.
+
+   The short and the long text of a pair are written together, in one model
+   call, so they say the same thing and the long one adds to the short one. Each
+   can be sent alone, and **Send both** sends them as one message: the short one,
+   and the long one under the heading *In more detail*. The hints are written by
+   the default model (`CLAUDE_MODEL`, Haiku) and the direct answers by the best one
+   (`CLAUDE_BEST_MODEL`, Opus 5.5), which *Review settings* can change.
+
+   What the exercise's notes tell the tutor to hold back (the cause of a planned
+   failure, for instance) stays out of the hints, but **the direct answers say
+   it**: you read them first and decide. The same is true of an exam.
+
+   The others, one call each:
    - **Normal** — guidance plus a small pointer, no full solution
    - **Normal + more** — same, with an extra explanation or analogy
-   - **Direct** — not Socratic: the plain answer to what was asked, with a
-     short example (never the whole step's solution)
    - **Full answer** — everything, code included, for when you decide that the
      student should simply get it
-   - an answer by the **best model** (`CLAUDE_BEST_MODEL`, Opus 5.5; direct by
-     default, the level is a setting of the queue)
+   - an extra answer by the **best model**, at a level you choose
 
-   At first these are the nudge, *normal + more* and the best model's answer
-   (without a key for it, the direct one). *Also prepare* on a question drafts
-   any of the others for that question only. All but the last are written by
-   the default model (`CLAUDE_MODEL`, Haiku). Each
-   answer appears in the queue **the moment its model is done with it**, as a
-   full-width row, the first that finished on top (the nudge is usually
-   first), with the model's name and how long it took; a line under the rows
+   *Also prepare* on a question drafts any of them for that question only. Each
+   answer appears in the queue **the moment its model is done with it** (a pair
+   takes about 15 to 25 seconds), with the model's name and how long it took; a
+   line under the rows
    says which are still being written. An answer whose draft failed says so
    with a *try again* button; **Redo with Sonnet 5.5 / Opus 5.5** drafts the
    answers on the card again with a stronger model (`CLAUDE_STRONG_MODEL`,
@@ -153,7 +165,9 @@ send. A step or a quiz answer in the list opens where it is decided, under
      no package folder), so the next student who asks something similar shows
      the instructor's own answer first. The bank's answer sent again for a
      reworded question goes back into the same entry, which learns the new
-     wording as a paraphrase.
+     wording as a paraphrase. The bank has no lengths: a long hint is kept as
+     *normal + more*, and two answers sent together are kept as one text. With
+     `BANK_AUTO_ANSWER` on, a direct answer is never sent without you.
    - **Send to the asker + whole class**: for a question the whole class should hear
      (a conceptual one), the answer also goes to every student active on the
      exercise in the last 30 minutes (`BROADCAST_ACTIVE_MINUTES`; the same
@@ -172,10 +186,11 @@ send. A step or a quiz answer in the list opens where it is decided, under
 
 API: `GET /api/reviews/pending` (each item carries `answers`, finished in
 the order they finished, and `drafting`), `POST /api/reviews/{id}/select`
-(`{"chosen": nudge|normal|more|direct|full|best|bank|own|exact, "lang", "text",
-"save_to_bank", "send_to_class", "level", "exact_kind"}`), `POST /api/reviews/{id}/regenerate`
+(`{"chosen": nudge|nudge_long|direct|direct_long|normal|more|full|best|bank|own|exact, "lang", "text",
+"also", "also_text", "save_to_bank", "send_to_class", "level", "exact_kind"}`; `also` is a second drafted
+answer for the same message), `POST /api/reviews/{id}/regenerate`
 (`{"model": strong|best}` for the answers on the card, `{}` for the failed
-ones, or `{"slots": [...]}`), `GET/POST /api/reviews/config` (`slots`, `best_answer`,
+ones, or `{"slots": [...]}`), `GET/POST /api/reviews/config` (`slots`, `direct_by`, `best_answer`,
 `best_level`, `save_to_bank`, `translate_to`), `POST /api/broadcast`
 (`{"exercise_id", "text", "course_id"}`: a free note to the class) and
 `GET /api/broadcast/recipients` (`exclude_session`: not counting the asker),

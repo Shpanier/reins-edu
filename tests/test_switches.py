@@ -460,17 +460,24 @@ def test_resume_text_is_the_nearest_one_written(client, student):
 
 # --- which answers are drafted, and the answer itself ----------------------------------------------------------
 
-def test_three_answers_by_default_and_the_best_models_place_is_filled(monkeypatch):
+def test_a_hint_and_a_direct_answer_in_two_lengths_by_default(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     monkeypatch.setattr(student_llm, "BEST_MODEL", "claude-opus-5-5")
-    assert [(s["slot"], s["level"]) for s in review_mod.plan_slots()] == [
-        ("nudge", "nudge"), ("more", "more"), ("best", "direct")]
+    four = ["nudge", "nudge_long", "direct", "direct_long"]
+    plan = review_mod.plan_slots()
+    assert [s["slot"] for s in plan] == four and [s["level"] for s in plan] == ["nudge", "nudge", "direct", "direct"]
+    assert [s["model"] for s in plan] == [None, None, "claude-opus-5-5", "claude-opus-5-5"]
+    # The best model's extra answer, when it would be the same direct answer again, isn't drafted.
+    review_mod.set_slots([*four, "best"])
+    assert [s["slot"] for s in review_mod.plan_slots()] == four
+    review_mod._set_setting("review_best_level", "more")
+    assert [(s["slot"], s["level"]) for s in review_mod.plan_slots()][-1] == ("best", "more")
+    # The lecturer can have the default model write them; and without a key it does.
+    review_mod._set_setting("review_direct_by", "default")
+    assert {s["model"] for s in review_mod.plan_slots() if s["slot"] != "best"} == {None}
+    review_mod._set_setting("review_direct_by", "best")
     monkeypatch.delenv("ANTHROPIC_API_KEY")
-    assert [s["slot"] for s in review_mod.plan_slots()] == ["nudge", "more", "direct"]
-    # Switched off before there was a choice of answers.
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
-    review_mod._set_setting("review_best_answer", "off")
-    assert [s["slot"] for s in review_mod.plan_slots()] == ["nudge", "more", "direct"]
+    assert {s["model"] for s in review_mod.plan_slots()} == {None}
 
 
 def test_the_lecturer_chooses_which_answers_are_drafted(client, teacher, student, drafts, monkeypatch):

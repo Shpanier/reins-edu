@@ -566,8 +566,9 @@ export interface RegenModel {
 
 /** A drafted answer's level: one of the four help levels, or the full answer, code and all. */
 export type DraftLevel = AnswerLevel | "full";
-/** Which answer: one of the levels by the default model, or the best model's. */
-export type AnswerSlot = DraftLevel | "best";
+/** Which answer: one of the levels (a hint and a direct answer also have a long text), or the
+ *  extra answer by the best model. */
+export type AnswerSlot = DraftLevel | "nudge_long" | "direct_long" | "best";
 
 /** The answer the exercise package already has for the student's step (backend/routes/review.py, exact_answers). */
 export interface ExactAnswer {
@@ -678,6 +679,9 @@ export interface ReviewConfig {
   };
   /** The answers drafted for each question. */
   slots: AnswerSlot[];
+  /** Who writes the direct answers: the best model or the default one, and the default one's name. */
+  direct_by: "best" | "default";
+  default_label: string;
   /** The default of the "save to the question bank" box. */
   save_to_bank: boolean;
   /** "All students" = those active on the exercise in the last this many minutes. */

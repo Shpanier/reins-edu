@@ -146,6 +146,16 @@
 .vc-review-row[data-tone="exact"] { --tone: var(--c-warning); border-color: var(--c-warning-border); }
 .vc-review-row[data-tone="own"] { --tone: var(--c-border-strong); background: var(--c-surface-2); }
 .vc-review-row[data-tone="failed"] { --tone: var(--c-danger); background: var(--c-danger-soft); }
+/* A hint or a direct answer in two lengths: one frame around both, a line between them. */
+.vc-review-pair {
+  --tone: var(--c-brand);
+  display: grid; gap: 4px; padding: 10px 12px; min-width: 0;
+  border: 1px solid var(--c-border-strong); border-radius: var(--radius); background: var(--c-surface);
+}
+.vc-review-pair[data-level="direct"] { --tone: var(--c-info); border-color: var(--c-info-border); }
+.vc-review-pair > .vc-review-row { padding: 8px 0; border: 0; border-radius: 0; border-top: 1px solid var(--c-border); box-shadow: none; }
+.vc-review-pair > .vc-review-row:focus-within { box-shadow: none; }
+.vc-review-pair__both { padding-top: 10px; border-top: 1px solid var(--c-border); }
 .vc-review-row__head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 26px; }
 .vc-review-row__label { display: inline-flex; align-items: center; gap: 7px; color: var(--c-text); font-size: var(--fs-sm); font-weight: 700; }
 .vc-review-row__label > svg { width: 15px; height: 15px; color: var(--tone); flex: none; }

@@ -439,7 +439,7 @@ export const api = {
   reviewConfig: () => j<ReviewConfig>("/api/reviews/config"),
   setReviewConfig: (change: {
     translate_to?: TranslateTo; best_answer?: boolean; best_level?: AnswerLevel; slots?: AnswerSlot[];
-    save_to_bank?: boolean;
+    direct_by?: "best" | "default"; save_to_bank?: boolean;
   }) =>
     j<ReviewConfig>("/api/reviews/config", {
       method: "POST",
@@ -628,10 +628,11 @@ export const api = {
       body: JSON.stringify(text === undefined ? {} : { text }),
     }),
   /** Send an answer: a drafted one (its slot), the bank's, the package's own (exact) or the
-   *  teacher's own text; optionally saved into the question bank and sent to the whole class too. */
+   *  teacher's own text; optionally with a second drafted one right after it (`also`: the long text
+   *  after the short one), saved into the question bank, and sent to the whole class too. */
   selectReview: (id: number, chosen: AnswerSlot | "bank" | "own" | "exact", lang: Lang, text?: string,
                  options?: { save_to_bank?: boolean; send_to_class?: boolean; level?: AnswerLevel;
-                             exact_kind?: ExactAnswer["kind"] }) =>
+                             exact_kind?: ExactAnswer["kind"]; also?: AnswerSlot; also_text?: string }) =>
     j<SelectResult>(`/api/reviews/${id}/select`, {
       method: "POST",
       body: JSON.stringify({ chosen, lang, ...(text === undefined ? {} : { text }), ...(options ?? {}) }),

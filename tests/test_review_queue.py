@@ -77,11 +77,13 @@ def client():
             c.execute("INSERT OR IGNORE INTO users (username, login_code, role) VALUES ('Rev Teacher', 'REV-T', 'teacher')")
             c.execute("INSERT INTO system_settings(key, value) VALUES('review_mode', 'on') "
                       "ON CONFLICT(key) DO UPDATE SET value = 'on'")
-        # These tests are about the queue with every answer drafted; the default three: test_answer_options.py.
+        # These tests are about the queue with one call for each answer, the levels by the default
+        # model; the default four, in pairs: test_answer_pairs.py.
         review_mod.set_slots(["nudge", "normal", "more", "direct", "best"])
+        review_mod._set_setting("review_direct_by", "default")
         yield tc
         with db.conn() as c:
-            c.execute("DELETE FROM system_settings WHERE key IN ('review_mode', 'review_slots')")
+            c.execute("DELETE FROM system_settings WHERE key IN ('review_mode', 'review_slots', 'review_direct_by')")
 
 
 _n = iter(range(1, 1000))
@@ -607,6 +609,17 @@ def test_bank_auto_answer_without_review(client, monkeypatch):
         h, sid = _student(client)
         r = client.post("/api/ask", json={"session_id": sid, "message": "איך סופרים?"}, headers=h)
         assert "תשובה מוכנה" in r.text
+        # Only a direct answer in the bank: it can say what the exercise wants found, so it
+        # waits for a lecturer, and the tutor answers instead.
+        monkeypatch.setattr(bank, "match_for_session", lambda sid, q: {
+            "id": "q2", "step": None, "question": "q", "score": 0.95,
+            "answers": {"direct": {"en": "the cause", "he": "הסיבה"}}})
+
+        async def live(system, messages, timeout=60.0):
+            yield "from the tutor"
+        monkeypatch.setattr(ask_mod.student_llm, "stream_chat", live)
+        r = client.post("/api/ask", json={"session_id": sid, "message": "ואיך מתקנים?"}, headers=h)
+        assert "from the tutor" in r.text and "הסיבה" not in r.text
     finally:
         with db.conn() as c:
             c.execute("UPDATE system_settings SET value = 'on' WHERE key = 'review_mode'")
