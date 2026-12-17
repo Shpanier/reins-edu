@@ -460,10 +460,15 @@ def test_resume_text_is_the_nearest_one_written(client, student):
 
 # --- which answers are drafted, and the answer itself ----------------------------------------------------------
 
-def test_a_hint_and_a_direct_answer_in_two_lengths_by_default(monkeypatch):
+def test_a_direct_answer_in_two_lengths_and_a_short_hint_by_default(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     monkeypatch.setattr(student_llm, "BEST_MODEL", "claude-opus-5-5")
+    plan = review_mod.plan_slots()
+    assert [(s["slot"], s["level"], s["model"]) for s in plan] == [
+        ("nudge", "nudge", None), ("direct", "direct", "claude-opus-5-5"), ("direct_long", "direct", "claude-opus-5-5")]
+    # The long hint too, when the lecturer wants them for every question.
     four = ["nudge", "nudge_long", "direct", "direct_long"]
+    review_mod.set_slots(four)
     plan = review_mod.plan_slots()
     assert [s["slot"] for s in plan] == four and [s["level"] for s in plan] == ["nudge", "nudge", "direct", "direct"]
     assert [s["model"] for s in plan] == [None, None, "claude-opus-5-5", "claude-opus-5-5"]

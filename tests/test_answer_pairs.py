@@ -22,7 +22,8 @@ from backend.main import app
 from backend.routes import ask as ask_mod
 from backend.routes import review as review_mod
 
-PAIR = ["nudge", "nudge_long", "direct", "direct_long"]
+DEFAULT = ["nudge", "direct", "direct_long"]
+BOTH_PAIRS = ["nudge", "nudge_long", "direct", "direct_long"]
 SETTINGS = "('review_mode', 'review_slots', 'review_direct_by', 'review_best_level', 'switch_short_answers')"
 
 
@@ -62,8 +63,8 @@ def calls(monkeypatch):
     log = Calls()
     log.fail = set()
 
-    async def single(system_prompt, session_id, question, level, course="", model=None, translate_to=None):
-        log.append(("one", level, model))
+    async def single(system_prompt, session_id, question, level, course="", model=None, translate_to=None, extends=None):
+        log.append(("one", level, model, extends) if extends else ("one", level, model))
         return {"en": f"{level} en", "he": f"{level} he", "model": model or "fake", "question_lang": "en",
                 "question_translation": ""}
 
@@ -92,6 +93,7 @@ def teacher(client):
 @pytest.fixture()
 def asked(client, teacher):
     """ask(question) -> (the question on the desk once `n` answers finished, the student's reply)."""
+    review_mod.set_slots(BOTH_PAIRS)
     h = _login(client, "PAIR-S")
     sid = client.post("/api/sessions", json={"exercise_id": "ex3-mcalc"}, headers=h).json()["session_id"]
 
@@ -120,6 +122,38 @@ def _send(tc, th, rid, **body):
     r = tc.post(f"/api/reviews/{rid}/select", headers=th, json={"lang": "en", **body})
     assert r.status_code == 200, r.text
     return r.json()
+
+
+def _on_card(tc, th, rid):
+    end = time.time() + 10
+    while time.time() < end:
+        item = next(r for r in tc.get("/api/reviews/pending", headers=th).json() if r["id"] == rid)
+        if not item["drafting"]:
+            return item
+        time.sleep(0.05)
+    raise AssertionError("still drafting")
+
+
+def test_two_direct_answers_and_a_hint_and_the_rest_only_when_asked(client, teacher, asked, calls):
+    with db.conn() as c:
+        c.execute("DELETE FROM system_settings WHERE key = 'review_slots'")
+    item, reply = asked("what now?", n=3)
+    time.sleep(0.3)  # nothing else is being written
+    item = _on_card(client, teacher, item["id"])
+    assert sorted(a["slot"] for a in item["answers"]) == ["direct", "direct_long", "nudge"]
+    assert sorted(calls) == [("one", "nudge", None), ("pair", "direct", "claude-opus-5-5")]
+    # Each button drafts its own answer, and leaves the ones on the card as they were.
+    # The long hint goes on from the short one on the card.
+    for slot, call in (("nudge_long", ("one", "nudge_long", None, "nudge en")), ("full", ("one", "full", None))):
+        calls.clear()
+        r = client.post(f"/api/reviews/{item['id']}/regenerate", headers=teacher, json={"slots": [slot]})
+        assert r.status_code == 200, r.text
+        now = _on_card(client, teacher, item["id"])
+        assert calls == [call]
+        assert next(a for a in now["answers"] if a["slot"] == slot)["status"] == "ready"
+        assert {"direct short en", "direct long en", "nudge en"} <= {a["text_en"] for a in now["answers"]}
+    _send(client, teacher, item["id"], chosen="nudge_long")
+    assert "nudge_long en" in reply()
 
 
 def test_four_answers_from_two_calls(client, teacher, asked, calls):
@@ -209,7 +243,7 @@ def test_a_pair_that_failed_is_tried_again_in_one_call(client, teacher, asked, c
 
 def test_who_writes_the_direct_answers_is_a_setting(client, teacher):
     cfg = client.get("/api/reviews/config", headers=teacher).json()
-    assert cfg["slots"] == PAIR and cfg["direct_by"] == "best" and cfg["default_label"]
+    assert cfg["slots"] == DEFAULT and cfg["direct_by"] == "best" and cfg["default_label"]
     assert client.post("/api/reviews/config", headers=teacher, json={"direct_by": "default"}).json()["direct_by"] == "default"
     assert {x["model"] for x in review_mod.plan_slots()} == {None}
 

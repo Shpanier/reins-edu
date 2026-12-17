@@ -113,17 +113,18 @@ send. A step or a quiz answer in the list opens where it is decided, under
    each cut to two lines (click one to see it whole), with a *Full chat*
    button that opens the whole chat. An exercise that keeps no transcript
    shows the model turns instead (`backend/whereabouts.py`).
-2. The backend drafts **the answers you chose** (four at first), all at the
-   same time, each in English and Hebrew. *Review settings*, at the top of the
-   desk, says which; fewer answers cost fewer tokens. At first these are:
-   - **A hint, short and long** — the short one is a line or two; the long one
-     adds how to read what the student is looking at, the steps to find the
-     answer and how to know it was found. Neither says the answer.
-   - **A direct answer, short and long** — the short one says what is wrong and
-     what to do; the long one explains it: what happened and why, what to change
-     (before and after), how to check it, and one thing to remember.
+2. The backend drafts **a direct answer, short and long, and a short hint**, in
+   English and Hebrew, and stops there. The short one says what is wrong and what to do; the long one
+   explains it: what happened and why, what to change (before and after), how to
+   check it, and one thing to remember. The hint is a line or two, and doesn't say the
+   answer. Under *Also prepare*, above the answers, the card has two buttons, and
+   each one drafts that answer for that question only:
+   - **Extend the hint** — goes on from the short hint: how to read what the student is looking at, the steps to
+     find the answer and how to know it was found. It doesn't say the answer either.
+   - **Full answer** — everything, code included, for when you decide that the
+     student should simply get it.
 
-   The short and the long text of a pair are written together, in one model
+   The short and the long direct answer are written together, in one model
    call, so they say the same thing and the long one adds to the short one. Each
    can be sent alone, and **Send both** sends them as one message: the short one,
    and the long one under the heading *In more detail*. The hints are written by
@@ -134,15 +135,13 @@ send. A step or a quiz answer in the list opens where it is decided, under
    failure, for instance) stays out of the hints, but **the direct answers say
    it**: you read them first and decide. The same is true of an exam.
 
-   The others, one call each:
+   *Review settings*, at the top of the desk, says which answers are drafted for
+   every question; fewer answers cost fewer tokens. Besides the ones above it has:
    - **Normal** — guidance plus a small pointer, no full solution
    - **Normal + more** — same, with an extra explanation or analogy
-   - **Full answer** — everything, code included, for when you decide that the
-     student should simply get it
    - an extra answer by the **best model**, at a level you choose
 
-   *Also prepare* on a question drafts any of them for that question only. Each
-   answer appears in the queue **the moment its model is done with it** (a pair
+   Each answer appears in the queue **the moment its model is done with it** (a pair
    takes about 15 to 25 seconds), with the model's name and how long it took; a
    line under the rows
    says which are still being written. An answer whose draft failed says so

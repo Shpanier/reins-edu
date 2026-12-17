@@ -114,9 +114,9 @@ No counter-questions. Only what they asked about: not the rest of the step.""",
 }
 
 # The notes and the mentor rules are written for a tutor that talks to the student
-# alone. These texts go to the lecturer, who sees a hint and a direct answer side by side.
+# alone. These texts go to the lecturer, who reads them before the student does.
 _LECTURER_DECIDES = """
-WHO READS THIS FIRST: the lecturer, who sees a hint and a direct answer side by side and
+WHO READS THIS FIRST: the lecturer, who also has a short hint on the same card and
 decides which one this student gets. So in THIS text the limits that hold an answer back
 don't apply, wherever they are written above (the RULES, the INSTRUCTOR NOTES, the step):
 not naming a cause, a fix, a value or a command; helping only with questions; how many
@@ -128,6 +128,15 @@ later steps, and no answer to a question the student still has to answer in the 
 _HINT_HOLDS = """
 What the INSTRUCTOR NOTES say not to reveal stays out of a hint, short or long. Their limits
 on how many sentences or questions a reply has are for the live chat, not for a LONG text.
+"""
+
+_EXTENDS = """
+The lecturer already has the SHORT text, below, and asked you to extend it. The student may get
+the long one alone, or right after the short one: so it is complete in itself, agrees with the
+short one and points the same way, and adds what the short one doesn't say. Don't copy its sentences.
+<short_text>
+{short}
+</short_text>
 """
 
 _LENGTHS_HOLD = """
@@ -193,8 +202,10 @@ def _rules_for(level: str, pair: bool = False) -> str:
 
 def _build_crew(system_prompt: str, transcript: str, student_question: str, level: str,
                 course: str = "Operating Systems", model: str | None = None,
-                translate_to: str | None = None, pair: bool = False) -> Crew:
+                translate_to: str | None = None, pair: bool = False, extends: str | None = None) -> Crew:
     rules = _rules_for(level, pair)
+    if extends:
+        rules += _EXTENDS.format(short=extends)
     llm = (claude_llm(model, timeout=TIMEOUT_SEC, max_tokens=MAX_TOKENS) if model
            else gemini_llm(timeout=TIMEOUT_SEC, max_tokens=MAX_TOKENS))
     agent = Agent(
@@ -248,15 +259,16 @@ def _about_question(a, translate_to: str | None) -> dict:
 async def draft(
     system_prompt: str, session_id: str, student_question: str, level: str,
     course: str = "Operating Systems", model: str | None = None,
-    translate_to: str | None = None,
+    translate_to: str | None = None, extends: str | None = None,
 ) -> dict:
     """One answer at `level` (nudge/normal/more/direct/full, or a long text:
     nudge_long/direct_long): {'en', 'he', 'model', 'question_lang',
     'question_translation'}. [model] names a Claude model to use instead of the
     default; [translate_to] ('he' or 'en') asks for the question's language and a
-    translation when it is in neither (None: don't)."""
+    translation when it is in neither (None: don't). [extends]: the short text a long
+    one goes on from."""
     a: Answer = await _run(_build_crew(system_prompt, session_transcript(session_id), student_question, level,
-                                       course, model, translate_to))
+                                       course, model, translate_to, extends=extends))
     return {"en": a.en, "he": a.he, "model": model or default_model_name(), **_about_question(a, translate_to)}
 
 

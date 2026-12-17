@@ -3,8 +3,10 @@
 Toggle `review_mode` on; every student /ask is held in `pending_reviews` and
 shown to the teacher at once, with its answers drafted meanwhile, all at the same
 time (table review_answers). Which ones is a setting (review_slots), since each
-costs tokens. Four by default: a hint and a direct answer, each as a short text
-and a long one (slots nudge, nudge_long, direct, direct_long). The two lengths of
+costs tokens. Three by default: a direct answer, as a short text and a long one
+(slots direct, direct_long), and a short hint (nudge). The card has a button that
+extends the hint (nudge_long, written from the short one) and one for the full
+answer. The two lengths of
 a pair are written together, in one model call, and the teacher can send either
 one or both. The hints are written by the default model, the direct answers by
 the best one (CLAUDE_BEST_MODEL, Opus) unless review_direct_by says otherwise.
@@ -49,8 +51,8 @@ quickest) also names the question's language and translates it
 
 Settings (system_settings, GET/POST /api/reviews/config):
   review_translate_to   he | en | off
-  review_slots          the answers to draft, comma-separated (SLOTS); default nudge, nudge_long,
-                        direct and direct_long; "" = none
+  review_slots          the answers to draft, comma-separated (SLOTS); default nudge, direct
+                        and direct_long; "" = none
   review_direct_by      best | default: the model that writes the direct answers (default best,
                         when there is a key for it)
   review_best_level     nudge | normal | more | direct (default direct)
@@ -85,9 +87,10 @@ FULL_SLOT = tutor.FULL
 # The long text of a level -> the level. Each pair (short, long) is one model call.
 LONG_SLOTS = {long: level for level, long in tutor.LONG.items()}
 SLOTS = ("nudge", "nudge_long", "normal", "more", "direct", "direct_long", FULL_SLOT, BEST_SLOT)
-# A hint and a direct answer, each short and long (the lecturer, 17.12.2026: three
-# drafts of one length each came out too short and too much alike).
-DEFAULT_SLOTS = ("nudge", "nudge_long", "direct", "direct_long")
+# A direct answer, short and long, and a short hint; the rest when the lecturer asks for
+# it (the lecturer, 17.12.2026). The card has a button for each of the others
+# (dashboard: ReviewQueue.tsx, OFFERED).
+DEFAULT_SLOTS = ("nudge", "direct", "direct_long")
 Slot = Literal["nudge", "nudge_long", "normal", "more", "direct", "direct_long", "full", "best"]
 ANSWER_STATUSES = ("drafting", "ready", "failed", "replaced")
 
@@ -442,9 +445,12 @@ async def _draft(review_id: int, rows: list[dict[str, Any]], system_prompt: str,
     model = row.get("model") if row.get("model") != _model_name(None) else None
     kind = row["level"] if row["slot"] == BEST_SLOT or len(rows) == 2 else row["slot"]
     write = tutor.draft_pair if len(rows) == 2 else tutor.draft
+    # A long text asked for after its short one extends the one on the card.
+    short = _ready_text(review_id, LONG_SLOTS[kind]) if len(rows) == 1 and kind in LONG_SLOTS else None
     try:
         out = await write(system_prompt, session_id, question, kind, course=course, model=model,
-                          translate_to=translation_target() if translate else None)
+                          translate_to=translation_target() if translate else None,
+                          **({"extends": short} if short else {}))
     except Exception as e:  # the model, the network, a schema mismatch: the row says so
         log.warning("review %s: drafting %s with %s failed: %s", review_id, row["slot"], row.get("model"), e)
         with db.conn() as c:
@@ -463,6 +469,14 @@ async def _draft(review_id: int, rows: list[dict[str, Any]], system_prompt: str,
                       "question_translation = COALESCE(?, question_translation), "
                       "translated_to = COALESCE(?, translated_to) WHERE id = ?",
                       (lang, translation, to, review_id))
+
+
+def _ready_text(review_id: int, slot: str) -> Optional[str]:
+    """The finished English text of an answer on the card, if it is there."""
+    with db.conn() as c:
+        r = c.execute("SELECT text_en FROM review_answers WHERE review_id = ? AND slot = ? AND status = 'ready' "
+                      "ORDER BY id DESC LIMIT 1", (review_id, slot)).fetchone()
+    return (r["text_en"] or None) if r else None
 
 
 def answer_ready(review_id: int, row: dict[str, Any], out: dict[str, Any], seconds: float) -> None:
