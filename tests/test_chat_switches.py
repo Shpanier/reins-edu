@@ -231,7 +231,8 @@ def test_without_the_switch_the_answer_goes_at_once(chat):
     _answering(chat)
     _send(chat, "hello")
     assert _posted(chat, "probes/answer") == [{"probe_id": 7, "answer": "hello", "keep_first": False}]
-    assert not any("seconds" in str(x) for x in chat.shown)
+    # (The "working on it" block, _Progress, says how long the check took: not a countdown.)
+    assert not any("seconds" in str(x) and not str(x).startswith(("⚙️", "☑️")) for x in chat.shown)
 
 
 def test_a_second_message_sends_the_held_answer_first(chat, monkeypatch):

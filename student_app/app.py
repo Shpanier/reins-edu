@@ -471,6 +471,8 @@ async def _sync_others() -> None:
             # stop whatever the chat was waiting for. The note says so.
             cl.user_session.set("awaiting_output", None)
             _interrupt_pick()
+            await _end_wait("wait_output")
+            await _end_wait("wait_quiz")
         elif e["author"] != "student" and e["kind"] == "cancelled":
             # A question was withdrawn: "your answer, or a question?" about it is void.
             _interrupt_pick("probe")
@@ -479,6 +481,7 @@ async def _sync_others() -> None:
         elif e["kind"] == "returned" and e.get("step"):
             # The teacher sent the step's output back: paste again from here.
             cl.user_session.set("in_review", None)
+            await _end_wait("wait_output")
             await cl.Message(content=_shown(e["content"]), actions=[_paste_again(e["step"])]).send()
         elif e["kind"] == "restart":
             # Back to the first step: the lab starts over, as for a new student.
@@ -1195,6 +1198,96 @@ async def _pasted_output(text: str) -> bool:
     return True
 
 
+# --- "working on it": the wait for the lecturer, in steps ------------------------------
+# While the lecturer reviews (a question in review mode, a quiz answer held for
+# review, an output that didn't match) the chat shows a small block like a model's
+# reasoning: steps that advance by themselves, the last one staying until the wait
+# is over; then it folds to one line with how long it took. The steps are general
+# words only (chat_texts.py, work_*): never which answers are written or what kind.
+# public/reins-chat.js knows the block by its first line (⚙️ / ☑️). Not recorded:
+# it is only this wait's view.
+
+# Steps of each kind of wait, each with the seconds after the start it shows at.
+_WORK_STEPS = {
+    "question": (("work_q_sent", 0), ("work_q_notified", 1.5), ("work_q_reading", 4),
+                 ("work_q_writing", 9), ("work_q_choosing", 20)),
+    "answer": (("work_a_received", 0), ("work_a_checking", 1.5), ("work_a_comparing", 4),
+               ("work_a_choosing", None)),  # None: only once the answer waits for the lecturer
+    "output": (("work_o_sent", 0), ("work_o_notified", 1.5), ("work_o_checking", 4)),
+}
+
+
+class _Progress:
+    """One wait's block. start() shows it; reach_end() moves on to its last step
+    (a held quiz answer); done() folds it."""
+
+    def __init__(self, kind: str):
+        self.steps = _WORK_STEPS[kind]
+        self.at = 0
+        self.msg = None
+        self.task = None
+        self.began = time.monotonic()
+
+    def _content(self, over: bool = False) -> str:
+        if over:
+            head = _t("work_done", seconds=max(1, round(time.monotonic() - self.began)))
+        else:
+            head = _t("work_head")
+        lines = [f"- {'✓' if over or i < self.at else '◌'} {_t(key)}"
+                 for i, (key, _) in enumerate(self.steps[:self.at + 1])]
+        return head + "\n\n" + "\n".join(lines)
+
+    async def start(self) -> "_Progress":
+        self.msg = cl.Message(content=self._content())
+        await self.msg.send()
+        self.task = asyncio.create_task(self._advance())
+        return self
+
+    async def _advance(self) -> None:
+        try:
+            while self.at + 1 < len(self.steps):
+                when = self.steps[self.at + 1][1]
+                if when is None:
+                    return
+                await asyncio.sleep(max(0.0, self.began + when - time.monotonic()))
+                self.at += 1
+                await self._show()
+        except asyncio.CancelledError:
+            pass
+        except Exception as e:  # a closed chat: the block just stays as it is
+            log.debug("[progress] %s", e)
+
+    async def _show(self, over: bool = False) -> None:
+        if self.msg is not None:
+            self.msg.content = self._content(over)
+            await self.msg.update()
+
+    def _stop(self) -> None:
+        if self.task is not None and self.task is not asyncio.current_task():
+            self.task.cancel()
+        self.task = None
+
+    async def reach_end(self) -> None:
+        self._stop()
+        self.at = len(self.steps) - 1
+        await self._show()
+
+    async def done(self) -> None:
+        self._stop()
+        try:
+            await self._show(over=True)
+        except Exception as e:
+            log.debug("[progress] %s", e)
+
+
+async def _end_wait(name: str) -> None:
+    """Fold the block kept in the session under `name` (wait_output, wait_quiz), if any."""
+    prog = cl.user_session.get(name)
+    if prog is not None:
+        cl.user_session.set(name, None)
+        await prog.done()
+
+
 async def _ask(text: str):
     token = cl.user_session.get("token")
     session_id = cl.user_session.get("session_id")
@@ -1205,6 +1298,7 @@ async def _ask(text: str):
     out = cl.Message(content="")
     await out.send()
     review = answer = False
+    prog = None
     # 10 min — large enough to cover teacher-review mode (server holds the
     # response until the teacher picks a variant).
     try:
@@ -1233,16 +1327,44 @@ async def _ask(text: str):
                 if review:
                     # The answer waits for the teacher, maybe for minutes. Meanwhile the
                     # chat isn't busy: the student can answer a question, finish a step,
-                    # or ask something else.
+                    # or ask something else. The wait shows as steps (_Progress), and
+                    # the answer comes in a message of its own under them.
                     await cl.context.emitter.task_end()
+                    await out.remove()
+                    out = None
+                    prog = await _Progress("question").start()
+                held = ""  # review: the server's waiting line, until it is over
                 async for chunk in resp.aiter_text():
-                    if chunk:
-                        await out.stream_token(chunk)
+                    if not chunk:
+                        continue
+                    if out is None:
+                        held += chunk
+                        if held.startswith(_REVIEW_WAIT) and "\n\n" not in held:
+                            continue
+                        if held.startswith(_REVIEW_WAIT):
+                            held = held.split("\n\n", 1)[1]
+                        if not held:
+                            continue
+                        await prog.done()
+                        out = cl.Message(content="")
+                        await out.send()
+                        chunk, held = held, ""
+                    await out.stream_token(chunk)
     except httpx.HTTPError as e:
         log.warning("ask stream failed: %s", e)
+        if prog is not None:
+            await prog.done()
+        if out is None:
+            out = cl.Message(content="")
+            await out.send()
         out.content = _t("cut")
         await out.update()
         return
+    if out is None:
+        # The wait ended with nothing more (the server always says something; just in case).
+        await prog.done()
+        out = cl.Message(content=_t("cut"))
+        await out.send()
     if review or answer:
         out.content = _answer_card(out.content, review)
     reply = out.content
@@ -1338,17 +1460,20 @@ async def _show_state():
             and not cl.user_session.get("history")):
         # Sent back by the teacher; without a transcript its note can't arrive, so say it here.
         cl.user_session.set("in_review", None)
+        await _end_wait("wait_output")
         await _say(_t("output_returned", label=st["current_label"]), kind="returned", step=review,
                    actions=[_paste_again(review)])
     if review is not None and st["current"] > review:
         # The teacher let them past the step whose output didn't match.
         cl.user_session.set("in_review", None)
+        await _end_wait("wait_output")
         label = _label(review)
         await _say(_t("step_approved", label=label), kind="result", step=review)
     if cl.user_session.get("quiz_held") and not st.get("quiz_review"):
         # The teacher decided about the quiz answer that waited. The server's note
         # says what (the transcript); without a transcript, say it here.
         cl.user_session.set("quiz_held", False)
+        await _end_wait("wait_quiz")
         if not cl.user_session.get("history"):
             await _say(_t("answer_read"), kind="note")
     if st["open"]:
@@ -1531,6 +1656,8 @@ async def _after_finish(r, n: int, action: cl.Action = None):
         if r.get("looked_for"):
             text += "\n\n" + _t("looked_for", lines="\n".join(f"- {h}" for h in r["looked_for"]))
         await _say(text, kind="result", step=n, actions=[_paste_again(n)])
+        await _end_wait("wait_output")
+        cl.user_session.set("wait_output", await _Progress("output").start())
         return
     if r["status"] != "done":
         await _not_this_step(r["state"], n)
@@ -1539,6 +1666,7 @@ async def _after_finish(r, n: int, action: cl.Action = None):
     if action is not None:
         await action.remove()
     cl.user_session.set("in_review", None)
+    await _end_wait("wait_output")
     note = _t("output_ok") if r.get("ok") else ""
     if r.get("quiz"):
         note += _t("quiz_next")
@@ -1766,6 +1894,8 @@ async def _remind_probe():
 async def _answer_probe(probe: dict, answer: str, keep_first: bool = False):
     """Send the student's answer and show how it went. keep_first: their partly
     right answer stays as it is (fair_grading)."""
+    await _end_wait("wait_quiz")
+    prog = await _Progress("answer").start()
     try:
         async with httpx.AsyncClient(timeout=60) as client:
             r = await client.post(
@@ -1775,8 +1905,15 @@ async def _answer_probe(probe: dict, answer: str, keep_first: bool = False):
             )
     except httpx.HTTPError as e:
         log.warning("probe answer failed: %s", e)
+        await prog.done()
         await _say(_t("answer_not_sent"), record=False)
         return
+    if r.status_code == 200 and r.json().get("review"):
+        # Held for the lecturer: the block stays on its last step until they decide (_show_state).
+        await prog.reach_end()
+        cl.user_session.set("wait_quiz", prog)
+    else:
+        await prog.done()
     if r.status_code == 200:
         data = r.json()
         await _drop_keep_button()
