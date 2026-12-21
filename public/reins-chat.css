@@ -265,3 +265,26 @@ div.bg-accent.rounded-3xl .command-span { color: inherit; opacity: .8; font-size
 .reins-lang--login button[aria-pressed="true"]:hover {
   background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); cursor: default;
 }
+
+/* "Working on it" (reins-chat.js, markWork; student_app/app.py, _Progress): the wait
+   for the lecturer as steps, quiet and grey like a model's reasoning. */
+.message-content.reins-work { color: hsl(var(--muted-foreground)); font-size: 14px;
+  border-right: 2px solid hsl(var(--border)); padding: 2px 12px 2px 0; }
+.message-content.reins-work.reins-work--ltr { border-right: 0; border-left: 2px solid hsl(var(--border)); padding: 2px 0 2px 12px; }
+.message-content.reins-work p { margin: 0; }
+.message-content.reins-work ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.message-content.reins-work li { margin: 2px 0; padding: 0; }
+.message-content.reins-work:not(.reins-work--over) > :first-child,
+.message-content.reins-work:not(.reins-work--over) [role="article"]:first-of-type p:first-child {
+  background: linear-gradient(90deg, hsl(var(--muted-foreground)) 30%, hsl(var(--foreground)) 50%, hsl(var(--muted-foreground)) 70%);
+  background-size: 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: reins-work-shine 2.4s linear infinite; }
+.message-content.reins-work li.reins-work__now { color: hsl(var(--foreground)); animation: reins-work-pulse 1.6s ease-in-out infinite; }
+.message-content.reins-work.reins-work--over { cursor: pointer; }
+.message-content.reins-work.reins-work--over ul { display: none; }
+.message-content.reins-work.reins-work--over.reins-work--open ul { display: block; }
+@keyframes reins-work-shine { from { background-position: 100% 0; } to { background-position: -200% 0; } }
+@keyframes reins-work-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) {
+  .message-content.reins-work * { animation: none !important; }
+}

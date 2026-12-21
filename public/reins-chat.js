@@ -471,6 +471,35 @@
     if (yes) first.classList.add("reins-answer__label");
   };
 
+  // "Working on it" (student_app/app.py, _Progress): while the lecturer reviews, a
+  // block of steps like a model's reasoning, grey, the step in progress pulsing. When
+  // the wait is over its first line says how long it took, and the steps fold under
+  // it: a click on that line opens or closes them.
+  const WORK = /^(⚙️|☑️)\s*(עובדים על זה|Working on it|הטיפול הסתיים|Done ·)/;
+  const workOpen = new WeakSet();
+  const markWork = (box) => {
+    const first = box.querySelector('[role="article"]') || box.firstElementChild;
+    const text = first ? (first.textContent || "").trim() : "";
+    const yes = WORK.test(text) && !box.closest("div.bg-accent.rounded-3xl");
+    const over = yes && text.startsWith("☑️");
+    box.classList.toggle("reins-work", yes);
+    box.classList.toggle("reins-work--ltr", yes && !HE.test(text));
+    box.classList.toggle("reins-work--over", over);
+    box.classList.toggle("reins-work--open", over && workOpen.has(box));
+    if (!yes) return;
+    const items = box.querySelectorAll("li");
+    items.forEach((li, i) => li.classList.toggle("reins-work__now", !over && i === items.length - 1));
+    if (!box.dataset.reinsWork) {
+      box.dataset.reinsWork = "1";
+      box.addEventListener("click", (e) => {
+        if (!box.classList.contains("reins-work--over")) return;
+        if (e.target instanceof Element && e.target.closest("li")) return;
+        if (workOpen.has(box)) workOpen.delete(box); else workOpen.add(box);
+        box.classList.toggle("reins-work--open", workOpen.has(box));
+      });
+    }
+  };
+
   // Parts that fold away (the lecturer's request: a long exam gets messy). A part is a
   // step's message (REINS writes its first line as "### שלב <label> · <title>",
   // backend/pacing.py step_text) and every message after it, up to the next step:
@@ -695,6 +724,7 @@
     document.querySelectorAll(IN_MESSAGES).forEach(mark);
     document.querySelectorAll(IN_SHEET).forEach(mark);
     document.querySelectorAll(".message-content").forEach(markAnswer);
+    document.querySelectorAll(".message-content").forEach(markWork);
     layOut();
     document.querySelectorAll(LABELS).forEach(markLabel);
     document.querySelectorAll("input, textarea").forEach(markField);

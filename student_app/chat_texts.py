@@ -299,6 +299,23 @@ TEXTS: dict[str, tuple[str, str]] = {
     "ago_days": ("לפני {n} ימים", "{n} days ago"),
     "question_closed": ("השאלה הזו כבר לא פתוחה (כבר עניתם עליה, או שהמרצה ביטל אותה).",
                         "This question is no longer open (you already answered it, or your lecturer withdrew it)."),
+    # --- the "working on it" block while the lecturer reviews (app.py, _Progress) ---
+    # Steps in general words only: never which answers are written or what kind.
+    # The first line's mark (⚙️ while working, ☑️ when over) is how public/reins-chat.js knows the block.
+    "work_head": ("⚙️ עובדים על זה…", "⚙️ Working on it…"),
+    "work_done": ("☑️ הטיפול הסתיים · {seconds} שניות", "☑️ Done · {seconds} seconds"),
+    "work_q_sent": ("השאלה נשלחה", "Question sent"),
+    "work_q_notified": ("המרצה קיבל התראה", "Your lecturer was notified"),
+    "work_q_reading": ("השאלה נבחנת", "Looking into the question"),
+    "work_q_writing": ("תשובה נכתבת", "An answer is being written"),
+    "work_q_choosing": ("המרצה בוחר ומלטש את התשובה", "Your lecturer is choosing and refining the answer"),
+    "work_a_received": ("התשובה התקבלה", "Answer received"),
+    "work_a_checking": ("התשובה נבדקת", "Checking the answer"),
+    "work_a_comparing": ("התשובה מושווית לתשובה הנכונה", "Comparing it with the correct answer"),
+    "work_a_choosing": ("המרצה בוחר איך להמשיך", "Your lecturer is deciding how to go on"),
+    "work_o_sent": ("הפלט נשלח למרצה", "Output sent to your lecturer"),
+    "work_o_notified": ("המרצה קיבל התראה", "Your lecturer was notified"),
+    "work_o_checking": ("המרצה בודק את הפלט", "Your lecturer is checking the output"),
 }
 
 
